@@ -11,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: nikrun/github-setup-nik@v1
-      - run: go install github.com/charmbracelet/freeze@latest
+      - run: |
+          go install github.com/charmbracelet/freeze@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - run: pwsh scripts/screenshots.ps1
       - uses: actions/upload-artifact@v4
         with:
