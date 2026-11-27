@@ -1,4 +1,4 @@
-program pascaline_term_tests;
+program Runner;
 
 {$mode objfpc}{$H+}
 

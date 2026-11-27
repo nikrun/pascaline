@@ -22,7 +22,7 @@ type
   TColorProfile = (cpNone, cpAnsi16, cpAnsi256, cpTrueColor);
 
   { Reads an environment variable; returns '' when it is not set. }
-  TEnvLookup = function(const AName: string): string;
+  TEnvLookup = function(const Name: string): string;
 
   TTermCapabilities = record
     Stream: TTermStream;
@@ -39,30 +39,30 @@ const
   DefaultTermHeight = 24;
 
 { Lookup backed by the real process environment. }
-function SystemEnvLookup(const AName: string): string;
+function SystemEnvLookup(const Name: string): string;
 
-{ Pure detection rules (no I/O besides ALookup). }
-function DetectColorProfile(AIsTerminal, AVtAvailable: Boolean;
-  ALookup: TEnvLookup): TColorProfile;
-function DetectHyperlinks(AIsTerminal: Boolean; AProfile: TColorProfile;
-  ALookup: TEnvLookup): Boolean;
-function DetectUnicode(ALookup: TEnvLookup): Boolean;
+{ Pure detection rules (no I/O besides Lookup). }
+function DetectColorProfile(IsTty, VtAvailable: Boolean;
+  Lookup: TEnvLookup): TColorProfile;
+function DetectHyperlinks(IsTty: Boolean; Profile: TColorProfile;
+  Lookup: TEnvLookup): Boolean;
+function DetectUnicode(Lookup: TEnvLookup): Boolean;
 
 { Operating system queries. }
-function IsTerminal(AStream: TTermStream): Boolean;
-function QueryTerminalSize(AStream: TTermStream; out AWidth, AHeight: Integer): Boolean;
+function IsTerminal(Stream: TTermStream): Boolean;
+function QueryTerminalSize(Stream: TTermStream; out Width, Height: Integer): Boolean;
 
 { Windows: switches the console to UTF-8 and enables ANSI processing for the
   stream. Other platforms: no-op returning True. }
-function EnableVirtualTerminal(AStream: TTermStream): Boolean;
+function EnableVirtualTerminal(Stream: TTermStream): Boolean;
 procedure EnableUtf8Output;
 
 { Full detection for one stream. On Windows this enables ANSI processing when
-  the stream is a console. ALookup = nil uses the process environment. }
-function DetectCapabilities(AStream: TTermStream;
-  ALookup: TEnvLookup = nil): TTermCapabilities;
+  the stream is a console. Lookup = nil uses the process environment. }
+function DetectCapabilities(Stream: TTermStream;
+  Lookup: TEnvLookup = nil): TTermCapabilities;
 
-function ColorProfileName(AProfile: TColorProfile): string;
+function ColorProfileName(Profile: TColorProfile): string;
 
 implementation
 
@@ -76,43 +76,43 @@ const
   ENABLE_VIRTUAL_TERMINAL_INPUT = $0200;
 {$ENDIF}
 
-function SystemEnvLookup(const AName: string): string;
+function SystemEnvLookup(const Name: string): string;
 begin
-  Result := SysUtils.GetEnvironmentVariable(AName);
+  Result := SysUtils.GetEnvironmentVariable(Name);
 end;
 
-function IsTruthy(const AValue: string): Boolean;
+function IsTruthy(const Value: string): Boolean;
 var
   V: string;
 begin
-  V := LowerCase(Trim(AValue));
+  V := LowerCase(Trim(Value));
   Result := (V <> '') and (V <> '0') and (V <> 'false');
 end;
 
-function DetectColorProfile(AIsTerminal, AVtAvailable: Boolean;
-  ALookup: TEnvLookup): TColorProfile;
+function DetectColorProfile(IsTty, VtAvailable: Boolean;
+  Lookup: TEnvLookup): TColorProfile;
 var
   Force, Term, ColorTerm, Prog: string;
   Forced: Boolean;
 begin
   // https://no-color.org: a non-empty NO_COLOR always wins.
-  if ALookup('NO_COLOR') <> '' then
+  if Lookup('NO_COLOR') <> '' then
     Exit(cpNone);
 
-  Force := LowerCase(Trim(ALookup('FORCE_COLOR')));
+  Force := LowerCase(Trim(Lookup('FORCE_COLOR')));
   if (Force = '0') or (Force = 'false') then
     Exit(cpNone);
 
-  Forced := (Force <> '') or IsTruthy(ALookup('CLICOLOR_FORCE'));
+  Forced := (Force <> '') or IsTruthy(Lookup('CLICOLOR_FORCE'));
   if not Forced then
   begin
-    if not AIsTerminal then
+    if not IsTty then
       Exit(cpNone);
-    if Trim(ALookup('CLICOLOR')) = '0' then
+    if Trim(Lookup('CLICOLOR')) = '0' then
       Exit(cpNone);
   end;
 
-  Term := LowerCase(Trim(ALookup('TERM')));
+  Term := LowerCase(Trim(Lookup('TERM')));
   if (Term = 'dumb') and (not Forced) then
     Exit(cpNone);
 
@@ -121,12 +121,12 @@ begin
   if Force = '2' then Exit(cpAnsi256);
   if Force = '3' then Exit(cpTrueColor);
 
-  ColorTerm := LowerCase(Trim(ALookup('COLORTERM')));
-  Prog := LowerCase(Trim(ALookup('TERM_PROGRAM')));
+  ColorTerm := LowerCase(Trim(Lookup('COLORTERM')));
+  Prog := LowerCase(Trim(Lookup('TERM_PROGRAM')));
 
   if (ColorTerm = 'truecolor') or (ColorTerm = '24bit') then
     Exit(cpTrueColor);
-  if ALookup('WT_SESSION') <> '' then
+  if Lookup('WT_SESSION') <> '' then
     Exit(cpTrueColor);
   if (Prog = 'vscode') or (Prog = 'iterm.app') or (Prog = 'wezterm') or
      (Prog = 'hyper') then
@@ -135,41 +135,41 @@ begin
     Exit(cpTrueColor);
   if Pos('256color', Term) > 0 then
     Exit(cpAnsi256);
-  if AVtAvailable then
+  if VtAvailable then
     Exit(cpTrueColor);   // Windows 10+ consoles with ANSI processing
   Result := cpAnsi16;
 end;
 
-function DetectHyperlinks(AIsTerminal: Boolean; AProfile: TColorProfile;
-  ALookup: TEnvLookup): Boolean;
+function DetectHyperlinks(IsTty: Boolean; Profile: TColorProfile;
+  Lookup: TEnvLookup): Boolean;
 var
   Force, Prog: string;
 begin
-  Force := LowerCase(Trim(ALookup('FORCE_HYPERLINK')));
+  Force := LowerCase(Trim(Lookup('FORCE_HYPERLINK')));
   if Force <> '' then
     Exit(IsTruthy(Force));
-  if (not AIsTerminal) or (AProfile = cpNone) then
+  if (not IsTty) or (Profile = cpNone) then
     Exit(False);
-  Prog := LowerCase(Trim(ALookup('TERM_PROGRAM')));
-  if ALookup('WT_SESSION') <> '' then
+  Prog := LowerCase(Trim(Lookup('TERM_PROGRAM')));
+  if Lookup('WT_SESSION') <> '' then
     Exit(True);
   if (Prog = 'vscode') or (Prog = 'iterm.app') or (Prog = 'wezterm') or
      (Prog = 'hyper') then
     Exit(True);
-  Result := StrToIntDef(Trim(ALookup('VTE_VERSION')), 0) >= 5000;
+  Result := StrToIntDef(Trim(Lookup('VTE_VERSION')), 0) >= 5000;
 end;
 
-function DetectUnicode(ALookup: TEnvLookup): Boolean;
+function DetectUnicode(Lookup: TEnvLookup): Boolean;
 var
   Names: array[0..2] of string = ('LC_ALL', 'LC_CTYPE', 'LANG');
   I: Integer;
   V: string;
 begin
-  if ALookup('WT_SESSION') <> '' then
+  if Lookup('WT_SESSION') <> '' then
     Exit(True);
   for I := Low(Names) to High(Names) do
   begin
-    V := LowerCase(ALookup(Names[I]));
+    V := LowerCase(Lookup(Names[I]));
     if V <> '' then
       Exit((Pos('utf-8', V) > 0) or (Pos('utf8', V) > 0));
   end;
@@ -177,9 +177,9 @@ begin
 end;
 
 {$IFDEF WINDOWS}
-function StreamHandle(AStream: TTermStream): THandle;
+function StreamHandle(Stream: TTermStream): THandle;
 begin
-  case AStream of
+  case Stream of
     tsStdIn:  Result := GetStdHandle(STD_INPUT_HANDLE);
     tsStdOut: Result := GetStdHandle(STD_OUTPUT_HANDLE);
   else
@@ -187,40 +187,40 @@ begin
   end;
 end;
 
-function IsTerminal(AStream: TTermStream): Boolean;
+function IsTerminal(Stream: TTermStream): Boolean;
 var
   H: THandle;
   Mode: DWORD;
 begin
-  H := StreamHandle(AStream);
+  H := StreamHandle(Stream);
   Result := (H <> INVALID_HANDLE_VALUE) and (H <> 0) and GetConsoleMode(H, Mode);
 end;
 
-function QueryTerminalSize(AStream: TTermStream; out AWidth, AHeight: Integer): Boolean;
+function QueryTerminalSize(Stream: TTermStream; out Width, Height: Integer): Boolean;
 var
   Info: TConsoleScreenBufferInfo;
 begin
-  AWidth := 0;
-  AHeight := 0;
-  Result := GetConsoleScreenBufferInfo(StreamHandle(AStream), Info);
+  Width := 0;
+  Height := 0;
+  Result := GetConsoleScreenBufferInfo(StreamHandle(Stream), Info);
   if Result then
   begin
-    AWidth := Info.srWindow.Right - Info.srWindow.Left + 1;
-    AHeight := Info.srWindow.Bottom - Info.srWindow.Top + 1;
-    Result := (AWidth > 0) and (AHeight > 0);
+    Width := Info.srWindow.Right - Info.srWindow.Left + 1;
+    Height := Info.srWindow.Bottom - Info.srWindow.Top + 1;
+    Result := (Width > 0) and (Height > 0);
   end;
 end;
 
-function EnableVirtualTerminal(AStream: TTermStream): Boolean;
+function EnableVirtualTerminal(Stream: TTermStream): Boolean;
 var
   H: THandle;
   Mode, Flag: DWORD;
 begin
   Result := False;
-  H := StreamHandle(AStream);
+  H := StreamHandle(Stream);
   if (H = INVALID_HANDLE_VALUE) or (H = 0) or (not GetConsoleMode(H, Mode)) then
     Exit;
-  if AStream = tsStdIn then
+  if Stream = tsStdIn then
     Flag := ENABLE_VIRTUAL_TERMINAL_INPUT
   else
     Flag := ENABLE_VIRTUAL_TERMINAL_PROCESSING;
@@ -234,33 +234,33 @@ begin
   SetTextCodePage(StdErr, CP_UTF8);
 end;
 {$ELSE}
-function StreamHandle(AStream: TTermStream): LongInt;
+function StreamHandle(Stream: TTermStream): LongInt;
 begin
-  Result := Ord(AStream);   // 0 = stdin, 1 = stdout, 2 = stderr
+  Result := Ord(Stream);   // 0 = stdin, 1 = stdout, 2 = stderr
 end;
 
-function IsTerminal(AStream: TTermStream): Boolean;
+function IsTerminal(Stream: TTermStream): Boolean;
 begin
-  Result := isatty(StreamHandle(AStream)) = 1;
+  Result := isatty(StreamHandle(Stream)) = 1;
 end;
 
-function QueryTerminalSize(AStream: TTermStream; out AWidth, AHeight: Integer): Boolean;
+function QueryTerminalSize(Stream: TTermStream; out Width, Height: Integer): Boolean;
 var
   WS: winsize;
 begin
-  AWidth := 0;
-  AHeight := 0;
+  Width := 0;
+  Height := 0;
   FillChar(WS, SizeOf(WS), 0);
-  Result := (fpioctl(StreamHandle(AStream), TIOCGWINSZ, @WS) = 0) and
+  Result := (fpioctl(StreamHandle(Stream), TIOCGWINSZ, @WS) = 0) and
             (WS.ws_col > 0) and (WS.ws_row > 0);
   if Result then
   begin
-    AWidth := WS.ws_col;
-    AHeight := WS.ws_row;
+    Width := WS.ws_col;
+    Height := WS.ws_row;
   end;
 end;
 
-function EnableVirtualTerminal(AStream: TTermStream): Boolean;
+function EnableVirtualTerminal(Stream: TTermStream): Boolean;
 begin
   Result := True;
 end;
@@ -270,42 +270,42 @@ begin
 end;
 {$ENDIF}
 
-function DetectCapabilities(AStream: TTermStream; ALookup: TEnvLookup): TTermCapabilities;
+function DetectCapabilities(Stream: TTermStream; Lookup: TEnvLookup): TTermCapabilities;
 var
   W, H: Integer;
   Vt: Boolean;
 begin
-  if not Assigned(ALookup) then
-    ALookup := @SystemEnvLookup;
+  if not Assigned(Lookup) then
+    Lookup := @SystemEnvLookup;
 
-  Result.Stream := AStream;
-  Result.IsTerminal := IsTerminal(AStream);
+  Result.Stream := Stream;
+  Result.IsTerminal := IsTerminal(Stream);
 
   Vt := False;
   {$IFDEF WINDOWS}
   if Result.IsTerminal then
-    Vt := EnableVirtualTerminal(AStream);
+    Vt := EnableVirtualTerminal(Stream);
   {$ENDIF}
 
-  Result.ColorProfile := DetectColorProfile(Result.IsTerminal, Vt, ALookup);
+  Result.ColorProfile := DetectColorProfile(Result.IsTerminal, Vt, Lookup);
   {$IFDEF WINDOWS}
   // A console that refuses ANSI processing cannot render escape codes.
   if Result.IsTerminal and (not Vt) then
     Result.ColorProfile := cpNone;
   {$ENDIF}
 
-  Result.Hyperlinks := DetectHyperlinks(Result.IsTerminal, Result.ColorProfile, ALookup);
+  Result.Hyperlinks := DetectHyperlinks(Result.IsTerminal, Result.ColorProfile, Lookup);
 
   {$IFDEF WINDOWS}
   Result.Unicode := True;
   {$ELSE}
-  Result.Unicode := DetectUnicode(ALookup);
+  Result.Unicode := DetectUnicode(Lookup);
   {$ENDIF}
 
-  if not (Result.IsTerminal and QueryTerminalSize(AStream, W, H)) then
+  if not (Result.IsTerminal and QueryTerminalSize(Stream, W, H)) then
   begin
-    W := StrToIntDef(Trim(ALookup('COLUMNS')), 0);
-    H := StrToIntDef(Trim(ALookup('LINES')), 0);
+    W := StrToIntDef(Trim(Lookup('COLUMNS')), 0);
+    H := StrToIntDef(Trim(Lookup('LINES')), 0);
     if W <= 0 then W := DefaultTermWidth;
     if H <= 0 then H := DefaultTermHeight;
   end;
@@ -313,9 +313,9 @@ begin
   Result.Height := H;
 end;
 
-function ColorProfileName(AProfile: TColorProfile): string;
+function ColorProfileName(Profile: TColorProfile): string;
 begin
-  case AProfile of
+  case Profile of
     cpNone:      Result := 'none';
     cpAnsi16:    Result := 'ansi16';
     cpAnsi256:   Result := 'ansi256';

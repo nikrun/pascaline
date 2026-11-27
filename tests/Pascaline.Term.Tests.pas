@@ -54,9 +54,9 @@ implementation
 var
   GEnv: TStringList;
 
-function FakeLookup(const AName: string): string;
+function FakeLookup(const Name: string): string;
 begin
-  Result := GEnv.Values[AName];
+  Result := GEnv.Values[Name];
 end;
 
 procedure ResetEnv;
@@ -64,9 +64,9 @@ begin
   GEnv.Clear;
 end;
 
-procedure SetEnv(const AName, AValue: string);
+procedure SetEnv(const Name, Value: string);
 begin
-  GEnv.Values[AName] := AValue;
+  GEnv.Values[Name] := Value;
 end;
 
 { TColorProfileTests }

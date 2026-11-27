@@ -23,7 +23,7 @@ function Invoke-Fpc([string]$Source) {
 }
 
 Invoke-Fpc (Join-Path $Root 'examples/probe.pas')
-Invoke-Fpc (Join-Path $Root 'tests/pascaline_term_tests.pas')
+Invoke-Fpc (Join-Path $Root 'tests/Runner.pas')
 
-& (Join-Path $Out "pascaline_term_tests$ExeExt") --all --format=plain
+& (Join-Path $Out "Runner$ExeExt") --all --format=plain
 if ($LASTEXITCODE -ne 0) { throw "tests failed (exit code $LASTEXITCODE)" }
