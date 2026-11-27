@@ -59,8 +59,10 @@ foreach ($shot in $Shots) {
     & $program @($shot.Arguments) 2>&1 | ForEach-Object { "$_" } | Set-Content -Encoding utf8 $ansi
     $ErrorActionPreference = 'Stop'
 
+    # freeze reads standard input when it is not a terminal, so the file goes in through the pipe.
+    $text = Get-Content -Raw -Encoding utf8 $ansi
     foreach ($format in 'svg', 'png') {
-        freeze $ansi --language ansi --theme $Theme --window --padding 20 `
+        $text | freeze --language ansi --theme $Theme --window --padding 20 `
             --output (Join-Path $Out "$($shot.Name).$format")
         if ($LASTEXITCODE -ne 0) { throw "freeze failed for $($shot.Name).$format" }
     }
