@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Generates src/Pascaline.Text.Tables.inc (Unicode character width tables)
+    Generates the Unicode character width tables inside src/Pascaline.Text.pas
+    (the region between the BEGIN GENERATED and END GENERATED markers).
     from the official Unicode Character Database.
 
 .DESCRIPTION
@@ -29,7 +30,7 @@ Set-StrictMode -Version Latest
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Root = Split-Path -Parent $PSScriptRoot
-$OutFile = Join-Path $Root 'src/Pascaline.Text.Tables.inc'
+$SourceFile = Join-Path $Root 'src/Pascaline.Text.pas'
 $Base = "https://www.unicode.org/Public/$UnicodeVersion/ucd"
 
 function Get-UcdLines([string]$RelativePath) {
@@ -121,19 +122,26 @@ $zeroMerged  = Merge-Ranges $zero
 $wideMerged  = Merge-Ranges $wide
 $emojiMerged = Merge-Ranges $emoji
 
-$header = @"
-{
-  GENERATED FILE - do not edit by hand.
-  Source: Unicode Character Database $UnicodeVersion (https://www.unicode.org/Public/$UnicodeVersion/ucd/)
-  Generator: scripts/generate-tables.ps1
+$block = @"
+{ ---- BEGIN GENERATED: Unicode width tables ----
+  Do not edit by hand. Regenerate with scripts/generate-tables.ps1.
+  Source: Unicode Character Database $UnicodeVersion (https://www.unicode.org/Public/$UnicodeVersion/ucd/) }
+
+const
+
+"@ +
+    (Format-Table 'ZeroWidthRanges' 'Mn, Me, Cf (except U+00AD) and Hangul Jamo medials/finals: occupy no cell' $zeroMerged) + "`n" +
+    (Format-Table 'WideRanges' 'East Asian Width W/F and Emoji_Presentation: occupy two cells' $wideMerged) + "`n" +
+    (Format-Table 'EmojiRanges' 'Emoji property: may be widened to two cells by U+FE0F' $emojiMerged) +
+    "`n{ ---- END GENERATED ---- }"
+
+$block = $block -replace "`r`n", "`n"
+
+$source = [IO.File]::ReadAllText($SourceFile)
+$pattern = '(?s)\{ ---- BEGIN GENERATED: Unicode width tables ----.*?\{ ---- END GENERATED ---- \}'
+if (-not [regex]::IsMatch($source, $pattern)) {
+    throw "Markers not found in $SourceFile. Expected a 'BEGIN GENERATED: Unicode width tables' ... 'END GENERATED' region."
 }
-
-"@
-
-$body = "const`r`n" +
-    (Format-Table 'ZeroWidthRanges' 'Mn, Me, Cf (except U+00AD) and Hangul Jamo medials/finals: occupy no cell' $zeroMerged) + "`r`n" +
-    (Format-Table 'WideRanges' 'East Asian Width W/F and Emoji_Presentation: occupy two cells' $wideMerged) + "`r`n" +
-    (Format-Table 'EmojiRanges' 'Emoji property: may be widened to two cells by U+FE0F' $emojiMerged)
-
-[IO.File]::WriteAllText($OutFile, $header + $body, (New-Object Text.UTF8Encoding($false)))
-Write-Host ("Wrote {0} (zero: {1}, wide: {2}, emoji: {3} ranges)" -f $OutFile, $zeroMerged.Count, $wideMerged.Count, $emojiMerged.Count)
+$updated = [regex]::Replace($source, $pattern, { param($m) $block })
+[IO.File]::WriteAllText($SourceFile, $updated, (New-Object Text.UTF8Encoding($false)))
+Write-Host ("Updated {0} (zero: {1}, wide: {2}, emoji: {3} ranges)" -f $SourceFile, $zeroMerged.Count, $wideMerged.Count, $emojiMerged.Count)
