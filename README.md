@@ -2,6 +2,8 @@
 
 Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANSI-aware text, styling, Markdown, command-line interfaces and text user interfaces.
 
+![Pascaline Showcase](docs/images/showcase.png)
+
 Pascaline is **one repository with small, strictly layered units**. Pascal's unit of dependency is the `uses` clause: units you do not use are not compiled, so you take only what you need. No dependencies beyond the Free Pascal RTL. Requires Free Pascal 3.2.2 or newer.
 
 ## Components
@@ -63,6 +65,8 @@ Styling as plain data, and the one contract everything that draws text implement
 - Links become hyperlinks where the terminal supports them and read `text (url)` otherwise
 - Not supported: setext headings, indented code blocks, HTML, reference-style links, styled text inside table cells
 
+![Pascaline Markdown Rendering](docs/images/markdown.png)
+
 ### Cli: `Pascaline.Cli.*`
 
 A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions and examples. **Help, completion and parsing are all derived from that one tree.**
@@ -72,6 +76,10 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
 - `Help`: pages in the layout of the GitHub and GitLab tools (USAGE, COMMANDS in groups, ARGUMENTS, FLAGS, GLOBAL FLAGS, EXAMPLES), styled by the theme
 - `Completion`: static completion scripts for bash, zsh, fish and PowerShell
 - `App`: `TCliApp.Run` runs the tree on the console and adds `help`, `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
+
+![Pascaline CLI Help](docs/images/cli-help.png)
+
+![Pascaline CLI Error Suggestions](docs/images/cli-error.png)
 
 Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). The library produces no JSON: a program that wants machine-readable output builds it itself.
 
