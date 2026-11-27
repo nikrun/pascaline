@@ -38,6 +38,9 @@ function SegmentLineWidth(const Line: TSegmentLine): Integer;
 { Appends a segment to a line. }
 procedure AddSegment(var Line: TSegmentLine; const Segment: TSegment);
 
+{ Appends plain spaces so that the line is at least Width cells wide. }
+procedure PadSegmentLine(var Line: TSegmentLine; Width: Integer);
+
 { Renders one line. Neighbouring segments with the same style share one escape
   sequence. Styling is dropped for cpNone, links are dropped unless Hyperlinks
   is set. Control characters in link targets are removed. }
@@ -73,6 +76,15 @@ procedure AddSegment(var Line: TSegmentLine; const Segment: TSegment);
 begin
   SetLength(Line, Length(Line) + 1);
   Line[High(Line)] := Segment;
+end;
+
+procedure PadSegmentLine(var Line: TSegmentLine; Width: Integer);
+var
+  Missing: Integer;
+begin
+  Missing := Width - SegmentLineWidth(Line);
+  if Missing > 0 then
+    AddSegment(Line, MakeSegment(StringOfChar(' ', Missing), PlainStyle));
 end;
 
 function SafeLinkTarget(const Target: string): string;

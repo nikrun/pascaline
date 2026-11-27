@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: showcase
+  description: Themed tables, panels and rules rendered for the current terminal
+  license: MIT
+  entry: showcase.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

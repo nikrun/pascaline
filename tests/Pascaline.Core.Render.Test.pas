@@ -79,6 +79,7 @@ begin
   AssertEquals(1, Options.Width);
   AssertTrue(Options.Profile = cpAnsi256);
   AssertTrue(Options.Hyperlinks);
+  AssertTrue(Options.Unicode);
 end;
 
 procedure TRenderTests.DerivesOptionsFromCapabilities;
@@ -92,11 +93,12 @@ begin
   Caps.Width := 100;
   Caps.Height := 30;
   Caps.Hyperlinks := True;
-  Caps.Unicode := True;
+  Caps.Unicode := False;
   Options := RenderOptionsFor(Caps);
   AssertEquals(100, Options.Width);
   AssertTrue(Options.Profile = cpTrueColor);
   AssertTrue(Options.Hyperlinks);
+  AssertFalse(Options.Unicode);
 end;
 
 procedure TRenderTests.WrapsTextToTheWidth;

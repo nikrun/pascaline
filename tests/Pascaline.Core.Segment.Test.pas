@@ -13,6 +13,7 @@ type
   published
     procedure MeasuresWidthInCells;
     procedure AddSegmentAppends;
+    procedure PadsLinesWithPlainSpaces;
     procedure RendersStyleAndResetBetweenSegments;
     procedure MergesNeighboursWithTheSameStyle;
     procedure SwitchesStylesWithReset;
@@ -64,6 +65,19 @@ begin
   AddSegment(Line, MakeSegment('b', PlainStyle));
   AssertEquals(2, Length(Line));
   AssertEquals('b', Line[1].Text);
+end;
+
+procedure TSegmentTests.PadsLinesWithPlainSpaces;
+var
+  Line: TSegmentLine;
+begin
+  Line := nil;
+  AddSegment(Line, MakeSegment('ab', Red));
+  PadSegmentLine(Line, 5);
+  AssertEquals(5, SegmentLineWidth(Line));
+  AssertEquals(Esc + '[31mab' + Esc + '[0m   ', RenderSegmentLine(Line, cpAnsi16, False));
+  PadSegmentLine(Line, 3);
+  AssertEquals(5, SegmentLineWidth(Line));
 end;
 
 procedure TSegmentTests.RendersStyleAndResetBetweenSegments;

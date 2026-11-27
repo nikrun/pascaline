@@ -11,7 +11,7 @@ Pascaline is **one repository with small, strictly layered units**. Pascal's uni
 | Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
 | Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
 | Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
-| Style | `Pascaline.Style.*` | planned | Themes, color downgrade, table, panel |
+| Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels and rules |
 | Markdown | `Pascaline.Markdown.*` | planned | Markdown renderer for terminals |
 | Cli | `Pascaline.Cli.*` | planned | Command model, help, completion (CLI = Command Line Interface) |
 | Tui | `Pascaline.Tui.*` | planned | Prompts and full-screen UI (TUI = Text User Interface) |
@@ -37,6 +37,21 @@ Everything a terminal layout needs to measure and shape text correctly:
 - aligning, truncating and word-wrapping text without breaking styles
 
 Strings are UTF-8 byte strings (the Free Pascal default string). Character width follows the Unicode Character Database (generated tables), plus the common grapheme rules terminals implement: zero width joiner sequences, skin tone modifiers, regional indicator pairs (flags) and the emoji presentation selector `U+FE0F`.
+
+### Core: `Pascaline.Core.*`
+
+Styling as plain data, and the one contract everything that draws text implements:
+
+- `Style`: colors (default, 16/256 palette index, RGB) and effects as data, with automatic downgrade TrueColor → 256 → 16 → none
+- `Segment`: styled pieces of text with optional hyperlinks; the only place that turns styles into escape codes
+- `Render`: `IRenderable` (`Measure` and `Render`), so tables, panels and later Markdown can be nested and combined
+
+### Style: `Pascaline.Style.*`
+
+- `Theme`: semantic roles (`trError`, `trMuted`, `trHeading`, …) instead of hard-coded colors. The default theme uses only the 16 ANSI colors, so the terminal's color scheme decides the look and text stays readable on light and dark backgrounds
+- `Border`: box drawing sets (square, rounded, heavy, double) with an automatic ASCII fallback
+- `Table`: columns get the width their content wants; when the table is too wide, columns shrink proportionally and cells wrap. Without a border it is a plain aligned list
+- `Panel`: a frame with title around any renderable, plus horizontal rules
 
 ## Layout
 

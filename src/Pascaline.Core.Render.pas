@@ -23,6 +23,8 @@ type
     Width: Integer;
     Profile: TColorProfile;
     Hyperlinks: Boolean;
+    { False: renderers must stay within ASCII (no box drawing characters). }
+    Unicode: Boolean;
   end;
 
   { Narrowest width that avoids breaking a word, and the width that avoids any
@@ -77,12 +79,14 @@ begin
   Result.Width := Width;
   Result.Profile := Profile;
   Result.Hyperlinks := Hyperlinks;
+  Result.Unicode := True;
 end;
 
 function RenderOptionsFor(const Capabilities: TTermCapabilities): TRenderOptions;
 begin
   Result := MakeRenderOptions(Capabilities.Width, Capabilities.ColorProfile,
     Capabilities.Hyperlinks);
+  Result.Unicode := Capabilities.Unicode;
 end;
 
 function MakeMeasurement(Minimum, Maximum: Integer): TMeasurement;
@@ -153,6 +157,7 @@ var
   I: Integer;
 begin
   Wrapped := WordWrap(FValue, Options.Width);
+  Result := nil;
   SetLength(Result, Length(Wrapped));
   for I := 0 to High(Wrapped) do
   begin
