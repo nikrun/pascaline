@@ -1,0 +1,16 @@
+# Build output
+.out/
+.cache/
+bin/
+
+# FPC build artifacts
+*.ppu
+*.o
+*.a
+*.or
+*.res
+*.compiled
+*.exe
+*.dbg
+*.rsj
+link*.res
