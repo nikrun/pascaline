@@ -3,7 +3,9 @@ program Runner;
 {$mode objfpc}{$H+}
 
 uses
-  Classes, consoletestrunner, Pascaline.Term.Tests;
+  Classes, consoletestrunner,
+  Pascaline.Term.Tests,
+  Pascaline.Text.Tests;
 
 type
   TRunner = class(TTestRunner)
@@ -15,7 +17,7 @@ var
 begin
   App := TRunner.Create(nil);
   App.Initialize;
-  App.Title := 'Pascaline.Term tests';
+  App.Title := 'Pascaline tests';
   App.Run;
   App.Free;
 end.

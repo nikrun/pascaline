@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Compiles and runs the Pascaline.Term unit tests (and builds the example).
+    Checks layering, builds all examples and runs the unit tests.
 
 .EXAMPLE
     .\test.ps1
@@ -22,7 +22,12 @@ function Invoke-Fpc([string]$Source) {
     if ($LASTEXITCODE -ne 0) { throw "fpc failed for $Source" }
 }
 
-Invoke-Fpc (Join-Path $Root 'examples/probe.pas')
+& (Join-Path $Root 'scripts/check-layers.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'layering check failed' }
+
+foreach ($example in Get-ChildItem (Join-Path $Root 'examples') -Filter '*.pas') {
+    Invoke-Fpc $example.FullName
+}
 Invoke-Fpc (Join-Path $Root 'tests/Runner.pas')
 
 & (Join-Path $Out "Runner$ExeExt") --all --format=plain

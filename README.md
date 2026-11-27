@@ -1,48 +1,56 @@
-# pascaline-term
+# Pascaline
 
-Terminal capability detection for Free Pascal. Part of **Pascaline**, a family of small, layered terminal libraries.
+Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANSI-aware text, styling, Markdown, command-line interfaces and text user interfaces.
 
-It answers the first questions every terminal UI has, per standard stream:
+Pascaline is **one repository with small, strictly layered units**. Pascal's unit of dependency is the `uses` clause: units you do not use are not compiled, so you take only what you need. No dependencies beyond the Free Pascal RTL. Requires Free Pascal 3.2.2 or newer.
 
-- Is this a terminal, or a pipe or file?
-- How many colors? (`none`, `ansi16`, `ansi256`, `truecolor`)
-- How wide and tall is it?
-- Are hyperlinks (OSC 8) and Unicode safe to use?
+## Components
 
-The rules are pure functions over an injectable environment lookup, so they are testable without a real terminal. No dependencies beyond the Free Pascal RTL. Requires Free Pascal 3.2.2 or newer.
+| Component | Units | Status | Purpose |
+|---|---|---|---|
+| Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
+| Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
+| Core | `Pascaline.Core.*` | planned | Style data types, `Segment`, `Measurement` |
+| Style | `Pascaline.Style.*` | planned | Themes, color downgrade, table, panel |
+| Markdown | `Pascaline.Markdown.*` | planned | Markdown renderer for terminals |
+| Cli | `Pascaline.Cli.*` | planned | Command model, help, completion (CLI = Command Line Interface) |
+| Tui | `Pascaline.Tui.*` | planned | Prompts and full-screen UI (TUI = Text User Interface) |
+
+Layering, enforced by `scripts/check-layers.ps1`: a unit may only use units of its own component or a lower one.
+
+```text
+Cli ──► Markdown ──► Style ──► Core ──► Term, Text
+Tui ──────────────► Style
+```
+
+## Layout
+
+```text
+src/        Pascaline.<Component>[.<Part>].pas
+tests/      Pascaline.<Component>.Tests.pas, Runner.pas
+examples/   small runnable programs
+scripts/    generate-tables.ps1, check-layers.ps1
+```
 
 ## Usage
 
+Add `src` to the unit search path (`-Fu<path>/src`) and use what you need:
+
 ```pascal
-uses Pascaline.Term;
+uses Pascaline.Term, Pascaline.Text;
 
 var
   Caps: TTermCapabilities;
 begin
-  EnableUtf8Output;                       // Windows: UTF-8 console, no-op elsewhere
-  Caps := DetectCapabilities(tsStdOut);   // Windows: also enables ANSI processing
+  EnableUtf8Output;
+  Caps := DetectCapabilities(tsStdOut);
   if Caps.ColorProfile >= cpAnsi256 then
-    { use rich colors };
-  WriteLn(Caps.Width, 'x', Caps.Height);
+    WriteLn(AlignLeft('rich colors', 20), '|');
+  WriteLn(TruncateText('A very long title', 10));
 end.
 ```
 
-## Detection rules
-
-| Input | Effect |
-|---|---|
-| `NO_COLOR` (non-empty) | no color, always wins |
-| `FORCE_COLOR` = `0`/`false` | no color |
-| `FORCE_COLOR` = `1`/`2`/`3` | ansi16 / ansi256 / truecolor, even on a pipe |
-| `FORCE_COLOR` other non-empty, `CLICOLOR_FORCE` | color even on a pipe, level detected |
-| not a terminal, `CLICOLOR=0`, `TERM=dumb` | no color |
-| `COLORTERM=truecolor\|24bit`, `WT_SESSION`, `TERM_PROGRAM` vscode/iTerm/WezTerm/Hyper | truecolor |
-| `TERM` contains `256color` | ansi256 |
-| Windows console with ANSI processing | truecolor |
-| otherwise | ansi16 |
-| `FORCE_HYPERLINK` | overrides hyperlink detection |
-
-Size comes from the console (`GetConsoleScreenBufferInfo`, `TIOCGWINSZ`), then `COLUMNS`/`LINES`, then 80x24.
+See the header comment of each unit for its full API, and `examples/`.
 
 ## Build and test
 
@@ -50,7 +58,9 @@ Size comes from the console (`GetConsoleScreenBufferInfo`, `TIOCGWINSZ`), then `
 .\test.ps1
 ```
 
-The POSIX code paths are covered by CI (see `.github/workflows/ci.yml`).
+Runs the layering check, builds all examples and runs all unit tests. The POSIX code paths are covered by CI (Windows, Linux, macOS).
+
+The Unicode width tables are generated from the Unicode Character Database: `.\scripts\generate-tables.ps1 -UnicodeVersion 16.0.0`.
 
 ## License
 
