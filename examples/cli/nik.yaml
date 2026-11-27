@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: greet
+  description: A tiny command line tool whose help, completion and parsing come from one command tree
+  license: MIT
+  entry: cli.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

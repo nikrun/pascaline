@@ -13,7 +13,7 @@ Pascaline is **one repository with small, strictly layered units**. Pascal's uni
 | Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
 | Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel`, `.Layout` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels, rules, stacks and prefixes |
 | Markdown | `Pascaline.Markdown`, `.Inline` | usable | Markdown documents as renderables; every style comes from the theme |
-| Cli | `Pascaline.Cli.*` | planned | Command model, help, completion (CLI = Command Line Interface) |
+| Cli | `Pascaline.Cli.Command`, `.Parser`, `.Help`, `.Completion`, `.App` | usable | Command model, parser, generated help and shell completion, program runner (CLI = Command Line Interface) |
 | Tui | `Pascaline.Tui.*` | planned | Prompts and full-screen UI (TUI = Text User Interface) |
 
 Layering, enforced by `scripts/check-layers.ps1`: a unit may only use units of its own component or a lower one.
@@ -62,6 +62,20 @@ Styling as plain data, and the one contract everything that draws text implement
 - Inline: **strong**, *emphasis*, ~~strikethrough~~, `code`, links, images (as their description), autolinks and bare URLs
 - Links become hyperlinks where the terminal supports them and read `text (url)` otherwise
 - Not supported: setext headings, indented code blocks, HTML, reference-style links, styled text inside table cells
+
+### Cli: `Pascaline.Cli.*`
+
+A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions and examples. **Help, completion and parsing are all derived from that one tree.**
+
+- `Command`: the declarative model (name, summary, group, aliases, stability label, hidden, persistent flags, handler)
+- `Parser`: `--flag value`, `--flag=value`, `-f value`, `-fvalue`, short flag clusters, `--`, persistent flags, required flags and arguments, and "did you mean" suggestions for mistyped commands and flags
+- `Help`: pages in the layout of the GitHub and GitLab tools (USAGE, COMMANDS in groups, ARGUMENTS, FLAGS, GLOBAL FLAGS, EXAMPLES), styled by the theme
+- `Completion`: static completion scripts for bash, zsh, fish and PowerShell
+- `App`: `TCliApp.Run` runs the tree on the console and adds `help`, `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
+
+Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). The library produces no JSON: a program that wants machine-readable output builds it itself.
+
+See [`examples/cli`](examples/cli/cli.pas).
 
 ## Layout
 
