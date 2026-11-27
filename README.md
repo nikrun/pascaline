@@ -10,7 +10,7 @@ Pascaline is **one repository with small, strictly layered units**. Pascal's uni
 |---|---|---|---|
 | Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
 | Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
-| Core | `Pascaline.Core.*` | planned | Style data types, `Segment`, `Measurement` |
+| Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
 | Style | `Pascaline.Style.*` | planned | Themes, color downgrade, table, panel |
 | Markdown | `Pascaline.Markdown.*` | planned | Markdown renderer for terminals |
 | Cli | `Pascaline.Cli.*` | planned | Command model, help, completion (CLI = Command Line Interface) |
@@ -41,15 +41,21 @@ Strings are UTF-8 byte strings (the Free Pascal default string). Character width
 ## Layout
 
 ```text
+nik.yaml    package manifest (units, toolchain)
 src/        Pascaline.<Component>[.<Part>].pas
-tests/      Pascaline.<Component>.Tests.pas, Runner.pas
-examples/   small runnable programs
+tests/      Pascaline.<Component>[.<Part>].Test.pas (run by nik test)
+examples/   one folder per runnable program, each with its own nik.yaml
 scripts/    generate-tables.ps1, check-layers.ps1
 ```
 
 ## Usage
 
-Add `src` to the unit search path (`-Fu<path>/src`) and use what you need:
+Declare Pascaline as a dependency in your `nik.yaml` (a local path or a Git URL with a version) and use what you need:
+
+```yaml
+dependencies:
+  pascaline: https://github.com/nikrun/pascaline@^0.1.0
+```
 
 ```pascal
 uses Pascaline.Term, Pascaline.Text;
@@ -69,11 +75,19 @@ See the header comment of each unit for its full API, and `examples/`.
 
 ## Build and test
 
+Pascaline is built and tested with [`nik`](https://github.com/nikrun/cli); `nik.yaml` declares a `package:` (a collection of units) and pins Free Pascal 3.2.2. `nik` installs the SDK on first use.
+
 ```powershell
-.\test.ps1
+nik test                      # discovers tests/*.Test.pas and runs them
+nik build -m examples/probe   # builds an example, which depends on this package
+nik build -m examples/demo
 ```
 
-Runs the layering check, builds all examples and runs all unit tests. The POSIX code paths are covered by CI (Windows, Linux, macOS).
+CI (`.github/workflows/ci.yml`) uses [`nikrun/github-setup-nik`](https://github.com/nikrun/github-setup-nik) and runs the same commands on Windows, Linux and macOS, plus the layering check:
+
+```powershell
+.\scripts\check-layers.ps1
+```
 
 The Unicode width tables are generated from the Unicode Character Database: `.\scripts\generate-tables.ps1 -UnicodeVersion 16.0.0`.
 

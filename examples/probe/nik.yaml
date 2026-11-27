@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: probe
+  description: Prints the terminal capabilities of stdin, stdout and stderr
+  license: MIT
+  entry: probe.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

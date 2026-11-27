@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: demo
+  description: Wraps, aligns and truncates Unicode and ANSI-styled text by terminal cells
+  license: MIT
+  entry: demo.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

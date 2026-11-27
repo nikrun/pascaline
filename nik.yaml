@@ -1,0 +1,22 @@
+schemaVersion: 1
+
+package:
+  name: pascaline
+  version: 0.1.0
+  description: Layered terminal libraries for Free Pascal - terminal detection, Unicode-aware text, styling, Markdown, CLI and TUI
+  license: MIT
+  repository: https://github.com/nikrun/pascaline
+
+  toolchain:
+    fpc: 3.2.2
+
+  build:
+    mode: objfpc
+    longStrings: true
+    unitPaths:
+      - src
+
+  test:
+    build:
+      unitPaths:
+        - tests

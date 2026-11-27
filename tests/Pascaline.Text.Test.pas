@@ -1,4 +1,4 @@
-unit Pascaline.Text.Tests;
+unit Pascaline.Text.Test;
 
 {$mode objfpc}{$H+}
 
