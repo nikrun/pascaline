@@ -12,6 +12,7 @@ type
   published
     procedure DefaultThemeUsesOnlyAnsiColors;
     procedure DefaultThemeEmphasizesErrorsAndHeadings;
+    procedure DefaultThemeStylesMarkdownElements;
     procedure PlainThemeHasNoStyling;
     procedure SetsAndReadsRoles;
     procedure RoleNamesRoundTrip;
@@ -45,6 +46,19 @@ begin
   AssertTrue(teBold in ThemeStyle(Theme, trHeading).Effects);
   AssertTrue(teUnderline in ThemeStyle(Theme, trLink).Effects);
   AssertEquals(AnsiBrightBlack, ThemeStyle(Theme, trMuted).Foreground.Index);
+end;
+
+procedure TThemeTests.DefaultThemeStylesMarkdownElements;
+var
+  Theme: TTheme;
+begin
+  Theme := DefaultTheme;
+  AssertTrue(ThemeStyle(Theme, trStrong).Effects = [teBold]);
+  AssertTrue(ThemeStyle(Theme, trEmphasis).Effects = [teItalic]);
+  AssertTrue(ThemeStyle(Theme, trStrikethrough).Effects = [teStrike]);
+  AssertEquals(AnsiBrightBlack, ThemeStyle(Theme, trBorder).Foreground.Index);
+  AssertEquals(AnsiBrightBlack, ThemeStyle(Theme, trQuote).Foreground.Index);
+  AssertEquals(AnsiCyan, ThemeStyle(Theme, trListMarker).Foreground.Index);
 end;
 
 procedure TThemeTests.PlainThemeHasNoStyling;

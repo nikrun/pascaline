@@ -11,8 +11,8 @@ Pascaline is **one repository with small, strictly layered units**. Pascal's uni
 | Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
 | Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
 | Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
-| Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels and rules |
-| Markdown | `Pascaline.Markdown.*` | planned | Markdown renderer for terminals |
+| Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel`, `.Layout` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels, rules, stacks and prefixes |
+| Markdown | `Pascaline.Markdown`, `.Inline` | usable | Markdown documents as renderables; every style comes from the theme |
 | Cli | `Pascaline.Cli.*` | planned | Command model, help, completion (CLI = Command Line Interface) |
 | Tui | `Pascaline.Tui.*` | planned | Prompts and full-screen UI (TUI = Text User Interface) |
 
@@ -52,6 +52,16 @@ Styling as plain data, and the one contract everything that draws text implement
 - `Border`: box drawing sets (square, rounded, heavy, double) with an automatic ASCII fallback
 - `Table`: columns get the width their content wants; when the table is too wide, columns shrink proportionally and cells wrap. Without a border it is a plain aligned list
 - `Panel`: a frame with title around any renderable, plus horizontal rules
+- `Layout`: stacks (renderables below each other with a gap) and prefixes (bullets, quote bars, indentation)
+
+### Markdown: `Pascaline.Markdown.*`
+
+`NewMarkdown(Source, Theme)` returns an `IRenderable`. **Markdown brings no styles of its own**: headings come from `trHeading`, inline code from `trCode`, links from `trLink`, borders from `trBorder` and so on, so the theme decides the look and `PlainTheme` yields unstyled text.
+
+- Blocks: headings (shown with their `#`), paragraphs with soft and hard breaks, fenced code, bullet, numbered, nested, loose and task lists, block quotes, rules, pipe tables
+- Inline: **strong**, *emphasis*, ~~strikethrough~~, `code`, links, images (as their description), autolinks and bare URLs
+- Links become hyperlinks where the terminal supports them and read `text (url)` otherwise
+- Not supported: setext headings, indented code blocks, HTML, reference-style links, styled text inside table cells
 
 ## Layout
 

@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: markdown
+  description: Renders release notes written in Markdown, styled by the default theme
+  license: MIT
+  entry: markdown.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

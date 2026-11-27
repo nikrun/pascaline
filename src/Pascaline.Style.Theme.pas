@@ -28,7 +28,13 @@ type
     trMuted,     // secondary text such as hints and borders
     trCode,      // inline code and literals
     trHeading,
-    trLink
+    trLink,
+    trStrong,        // bold text
+    trEmphasis,      // italic text
+    trStrikethrough,
+    trQuote,         // block quote marker
+    trBorder,        // frames, rules, table borders
+    trListMarker     // bullets and numbers
   );
 
   TTheme = record
@@ -78,6 +84,12 @@ begin
   Result.Styles[trCode] := ColorStyle(AnsiYellow, []);
   Result.Styles[trHeading] := ColorStyle(AnsiCyan, [teBold]);
   Result.Styles[trLink] := ColorStyle(AnsiBrightBlue, [teUnderline]);
+  Result.Styles[trStrong] := MakeStyle(ColorDefault, ColorDefault, [teBold]);
+  Result.Styles[trEmphasis] := MakeStyle(ColorDefault, ColorDefault, [teItalic]);
+  Result.Styles[trStrikethrough] := MakeStyle(ColorDefault, ColorDefault, [teStrike]);
+  Result.Styles[trQuote] := ColorStyle(AnsiBrightBlack, []);
+  Result.Styles[trBorder] := ColorStyle(AnsiBrightBlack, []);
+  Result.Styles[trListMarker] := ColorStyle(AnsiCyan, []);
 end;
 
 function ThemeStyle(const Theme: TTheme; Role: TThemeRole): TStyle;
@@ -102,6 +114,12 @@ begin
     trCode:    Result := 'code';
     trHeading: Result := 'heading';
     trLink:    Result := 'link';
+    trStrong:  Result := 'strong';
+    trEmphasis: Result := 'emphasis';
+    trStrikethrough: Result := 'strikethrough';
+    trQuote:   Result := 'quote';
+    trBorder:  Result := 'border';
+    trListMarker: Result := 'list-marker';
   else
     Result := '';
   end;

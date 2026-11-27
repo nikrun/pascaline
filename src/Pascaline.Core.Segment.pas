@@ -51,6 +51,13 @@ function RenderSegmentLine(const Line: TSegmentLine; Profile: TColorProfile;
 function RenderSegmentLines(const Lines: TSegmentLines; Profile: TColorProfile;
   Hyperlinks: Boolean): string;
 
+{ Word-wraps a styled line to Width cells. Words may span segments (a styled
+  part of a word keeps its style); spaces at a break are dropped, words wider
+  than Width are broken by cell, and a line feed in the text starts a new line.
+  Every output line keeps the styles and links of its segments, so lines render
+  correctly on their own. }
+function WrapSegments(const Line: TSegmentLine; Width: Integer): TSegmentLines;
+
 implementation
 
 uses
@@ -154,6 +161,199 @@ begin
       Result := Result + LineEnding;
     Result := Result + RenderSegmentLine(Lines[I], Profile, Hyperlinks);
   end;
+end;
+
+type
+  TTokenKind = (tkWord, tkSpace, tkBreak);
+
+  TToken = record
+    Kind: TTokenKind;
+    Fragments: TSegmentLine;
+    Width: Integer;
+  end;
+
+  TTokens = array of TToken;
+
+{ Appends a segment, merging it into the last one when style and link match. }
+procedure AppendMerged(var Line: TSegmentLine; const Segment: TSegment);
+var
+  Last: Integer;
+begin
+  Last := High(Line);
+  if (Last >= 0) and (Line[Last].Link = Segment.Link) and
+     StylesEqual(Line[Last].Style, Segment.Style) then
+    Line[Last].Text := Line[Last].Text + Segment.Text
+  else
+    AddSegment(Line, Segment);
+end;
+
+procedure AppendAll(var Target: TSegmentLine; const Source: TSegmentLine);
+var
+  I: Integer;
+begin
+  for I := 0 to High(Source) do
+    AppendMerged(Target, Source[I]);
+end;
+
+procedure AddToken(var Tokens: TTokens; const Token: TToken);
+begin
+  SetLength(Tokens, Length(Tokens) + 1);
+  Tokens[High(Tokens)] := Token;
+end;
+
+function Tokenize(const Line: TSegmentLine): TTokens;
+var
+  Segment, I, Start: Integer;
+  Word, Token: TToken;
+  InWord: Boolean;
+  Piece: string;
+
+  procedure CloseWord;
+  begin
+    if InWord then
+    begin
+      AddToken(Result, Word);
+      InWord := False;
+    end;
+    Word.Kind := tkWord;
+    Word.Fragments := nil;
+    Word.Width := 0;
+  end;
+
+begin
+  Result := nil;
+  InWord := False;
+  CloseWord;
+  for Segment := 0 to High(Line) do
+  begin
+    I := 1;
+    while I <= Length(Line[Segment].Text) do
+    begin
+      case Line[Segment].Text[I] of
+        #10:
+          begin
+            CloseWord;
+            Token.Kind := tkBreak;
+            Token.Fragments := nil;
+            Token.Width := 0;
+            AddToken(Result, Token);
+            Inc(I);
+          end;
+        ' ', #9:
+          begin
+            CloseWord;
+            Start := I;
+            while (I <= Length(Line[Segment].Text)) and (Line[Segment].Text[I] in [' ', #9]) do
+              Inc(I);
+            Token.Kind := tkSpace;
+            Token.Fragments := nil;
+            AddSegment(Token.Fragments, MakeSegment(StringOfChar(' ', I - Start),
+              Line[Segment].Style, Line[Segment].Link));
+            Token.Width := I - Start;
+            AddToken(Result, Token);
+          end;
+      else
+        Start := I;
+        while (I <= Length(Line[Segment].Text)) and
+              (not (Line[Segment].Text[I] in [#10, ' ', #9])) do
+          Inc(I);
+        Piece := Copy(Line[Segment].Text, Start, I - Start);
+        InWord := True;
+        AddSegment(Word.Fragments, MakeSegment(Piece, Line[Segment].Style, Line[Segment].Link));
+        Inc(Word.Width, TextWidth(Piece));
+      end;
+    end;
+  end;
+  CloseWord;
+end;
+
+function WrapSegments(const Line: TSegmentLine; Width: Integer): TSegmentLines;
+var
+  Tokens: TTokens;
+  Current, Pending: TSegmentLine;
+  CurrentWidth, PendingWidth, T: Integer;
+  HasText: Boolean;
+
+  procedure Flush;
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := Current;
+    Current := nil;
+    CurrentWidth := 0;
+    Pending := nil;
+    PendingWidth := 0;
+    HasText := False;
+  end;
+
+  procedure PlaceWord(const Token: TToken);
+  var
+    F, I, Start, Added: Integer;
+    CodePoint: Cardinal;
+  begin
+    if HasText and (CurrentWidth + PendingWidth + Token.Width > Width) then
+      Flush;
+    if HasText then
+    begin
+      AppendAll(Current, Pending);
+      Inc(CurrentWidth, PendingWidth);
+    end;
+    Pending := nil;
+    PendingWidth := 0;
+
+    if Token.Width <= Width - CurrentWidth then
+    begin
+      AppendAll(Current, Token.Fragments);
+      Inc(CurrentWidth, Token.Width);
+      HasText := True;
+      Exit;
+    end;
+
+    // The word is wider than a whole line: break it by cell.
+    for F := 0 to High(Token.Fragments) do
+    begin
+      I := 1;
+      while I <= Length(Token.Fragments[F].Text) do
+      begin
+        Start := I;
+        CodePoint := DecodeUtf8(Token.Fragments[F].Text, I);
+        Added := CodePointWidth(CodePoint);
+        if (Added > 0) and (CurrentWidth + Added > Width) and HasText then
+          Flush;
+        AppendMerged(Current, MakeSegment(Copy(Token.Fragments[F].Text, Start, I - Start),
+          Token.Fragments[F].Style, Token.Fragments[F].Link));
+        Inc(CurrentWidth, Added);
+        HasText := True;
+      end;
+    end;
+  end;
+
+begin
+  Result := nil;
+  if Width < 1 then
+    Width := 1;
+  Current := nil;
+  Pending := nil;
+  CurrentWidth := 0;
+  PendingWidth := 0;
+  HasText := False;
+
+  Tokens := Tokenize(Line);
+  for T := 0 to High(Tokens) do
+    case Tokens[T].Kind of
+      tkBreak:
+        Flush;
+      tkSpace:
+        if HasText then
+        begin
+          AppendAll(Pending, Tokens[T].Fragments);
+          Inc(PendingWidth, Tokens[T].Width);
+        end;
+      tkWord:
+        PlaceWord(Tokens[T]);
+    end;
+
+  if HasText or (Length(Result) = 0) then
+    Flush;
 end;
 
 end.

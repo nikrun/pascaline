@@ -26,6 +26,19 @@ type
     procedure JoinsLinesWithLineEnding;
   end;
 
+  TWrapSegmentsTests = class(TTestCase)
+  published
+    procedure WrapsPlainText;
+    procedure KeepsStylesOnEachLine;
+    procedure KeepsWordsThatSpanSegments;
+    procedure BreaksLongWordsByCell;
+    procedure StartsNewLinesAtLineFeeds;
+    procedure DropsSpacesAtBreaksAndStart;
+    procedure WrapsWideCharactersByCell;
+    procedure ReturnsOneEmptyLineForNothing;
+    procedure KeepsLinksOnWrappedLines;
+  end;
+
 implementation
 
 const
@@ -175,7 +188,115 @@ begin
   AssertEquals('one' + LineEnding + 'two', RenderSegmentLines(Lines, cpNone, False));
 end;
 
+function OneSegment(const Value: string; const Style: TStyle): TSegmentLine;
+begin
+  Result := nil;
+  AddSegment(Result, MakeSegment(Value, Style));
+end;
+
+procedure TWrapSegmentsTests.WrapsPlainText;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(OneSegment('hello world', PlainStyle), 5);
+  AssertEquals(2, Length(Lines));
+  AssertEquals('hello', Lines[0][0].Text);
+  AssertEquals('world', Lines[1][0].Text);
+end;
+
+procedure TWrapSegmentsTests.KeepsStylesOnEachLine;
+var
+  Line: TSegmentLine;
+  Lines: TSegmentLines;
+begin
+  Line := LineOf(MakeSegment('hello ', Red), MakeSegment('world', Blue));
+  Lines := WrapSegments(Line, 5);
+  AssertEquals(2, Length(Lines));
+  AssertEquals(Esc + '[31mhello' + Esc + '[0m', RenderSegmentLine(Lines[0], cpAnsi16, False));
+  AssertEquals(Esc + '[34mworld' + Esc + '[0m', RenderSegmentLine(Lines[1], cpAnsi16, False));
+end;
+
+procedure TWrapSegmentsTests.KeepsWordsThatSpanSegments;
+var
+  Line: TSegmentLine;
+  Lines: TSegmentLines;
+begin
+  Line := LineOf(MakeSegment('foo', Red), MakeSegment('bar baz', PlainStyle));
+  Lines := WrapSegments(Line, 6);
+  AssertEquals(2, Length(Lines));
+  AssertEquals(2, Length(Lines[0]));
+  AssertEquals('foo', Lines[0][0].Text);
+  AssertEquals('bar', Lines[0][1].Text);
+  AssertEquals('baz', Lines[1][0].Text);
+end;
+
+procedure TWrapSegmentsTests.BreaksLongWordsByCell;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(OneSegment('abcdefgh', Red), 3);
+  AssertEquals(3, Length(Lines));
+  AssertEquals('abc', Lines[0][0].Text);
+  AssertEquals('def', Lines[1][0].Text);
+  AssertEquals('gh', Lines[2][0].Text);
+  AssertEquals(1, Length(Lines[0]));
+end;
+
+procedure TWrapSegmentsTests.StartsNewLinesAtLineFeeds;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(OneSegment('a'#10'b', PlainStyle), 10);
+  AssertEquals(2, Length(Lines));
+  AssertEquals('a', Lines[0][0].Text);
+  AssertEquals('b', Lines[1][0].Text);
+end;
+
+procedure TWrapSegmentsTests.DropsSpacesAtBreaksAndStart;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(OneSegment('  ab  cd', PlainStyle), 4);
+  AssertEquals(2, Length(Lines));
+  AssertEquals('ab', Lines[0][0].Text);
+  AssertEquals(1, Length(Lines[0]));
+  AssertEquals('cd', Lines[1][0].Text);
+end;
+
+procedure TWrapSegmentsTests.WrapsWideCharactersByCell;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(OneSegment(#$E6#$97#$A5#$E6#$9C#$AC#$E8#$AA#$9E, PlainStyle), 4);
+  AssertEquals(2, Length(Lines));
+  AssertEquals(#$E6#$97#$A5#$E6#$9C#$AC, Lines[0][0].Text);
+  AssertEquals(#$E8#$AA#$9E, Lines[1][0].Text);
+end;
+
+procedure TWrapSegmentsTests.ReturnsOneEmptyLineForNothing;
+var
+  Lines: TSegmentLines;
+begin
+  Lines := WrapSegments(nil, 10);
+  AssertEquals(1, Length(Lines));
+  AssertEquals(0, Length(Lines[0]));
+end;
+
+procedure TWrapSegmentsTests.KeepsLinksOnWrappedLines;
+var
+  Lines: TSegmentLines;
+  Line: TSegmentLine;
+begin
+  Line := nil;
+  AddSegment(Line, MakeSegment('aaa bbb', PlainStyle, 'https://x.test'));
+  Lines := WrapSegments(Line, 3);
+  AssertEquals(2, Length(Lines));
+  AssertEquals('https://x.test', Lines[0][0].Link);
+  AssertEquals('https://x.test', Lines[1][0].Link);
+end;
+
 initialization
   RegisterTest(TSegmentTests);
+  RegisterTest(TWrapSegmentsTests);
 
 end.
