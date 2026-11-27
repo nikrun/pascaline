@@ -1,0 +1,68 @@
+<#
+.SYNOPSIS
+    Renders the examples to SVG and PNG screenshots for the README.
+
+.DESCRIPTION
+    Builds the examples with nik, runs them with colors forced and a fixed width
+    (so the result is the same on every run) and converts their ANSI output with
+    freeze (https://github.com/charmbracelet/freeze), which must be on the PATH.
+    The 16 ANSI colors of the default theme take their look from the palette of
+    the freeze theme.
+
+.EXAMPLE
+    pwsh scripts/screenshots.ps1
+    pwsh scripts/screenshots.ps1 -OutDir docs/images -Columns 100
+#>
+[CmdletBinding()]
+param(
+    [string]$OutDir = 'screenshots',
+    [int]$Columns = 96,
+    [string]$Theme = 'github-dark'
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$Root = Split-Path -Parent $PSScriptRoot
+$Out = Join-Path $Root $OutDir
+$Extension = if ($IsWindows) { '.exe' } else { '' }
+
+if (-not (Get-Command freeze -ErrorAction SilentlyContinue)) {
+    throw 'freeze not found. Install it with: go install github.com/charmbracelet/freeze@latest'
+}
+
+# name, program, arguments (stderr is captured as well)
+$Shots = @(
+    @{ Name = 'markdown';  Program = 'examples/markdown/bin/markdown'; Arguments = @() },
+    @{ Name = 'showcase';  Program = 'examples/showcase/bin/showcase'; Arguments = @() },
+    @{ Name = 'cli-help';  Program = 'examples/cli/bin/greet';         Arguments = @('--help') },
+    @{ Name = 'cli-error'; Program = 'examples/cli/bin/greet';         Arguments = @('helo') }
+)
+
+foreach ($example in 'cli', 'markdown', 'showcase') {
+    nik build -m (Join-Path $Root "examples/$example")
+    if ($LASTEXITCODE -ne 0) { throw "nik build failed for examples/$example" }
+}
+
+New-Item -ItemType Directory -Force -Path $Out | Out-Null
+
+# Force colors and Unicode, fix the width: the programs detect these from the environment.
+$env:FORCE_COLOR = '3'
+$env:COLUMNS = "$Columns"
+$env:LC_ALL = 'C.UTF-8'
+
+foreach ($shot in $Shots) {
+    $ansi = Join-Path $Out "$($shot.Name).ansi"
+    $program = Join-Path $Root ($shot.Program + $Extension)
+
+    $ErrorActionPreference = 'Continue'
+    & $program @($shot.Arguments) 2>&1 | ForEach-Object { "$_" } | Set-Content -Encoding utf8 $ansi
+    $ErrorActionPreference = 'Stop'
+
+    foreach ($format in 'svg', 'png') {
+        freeze $ansi --language ansi --theme $Theme --window --padding 20 `
+            --output (Join-Path $Out "$($shot.Name).$format")
+        if ($LASTEXITCODE -ne 0) { throw "freeze failed for $($shot.Name).$format" }
+    }
+    Write-Host "Rendered $($shot.Name)"
+}

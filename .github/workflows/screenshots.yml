@@ -1,0 +1,19 @@
+name: Screenshots
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: nikrun/github-setup-nik@v1
+      - run: go install github.com/charmbracelet/freeze@latest
+      - run: pwsh scripts/screenshots.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
