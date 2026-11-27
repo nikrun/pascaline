@@ -23,6 +23,21 @@ Cli ──► Markdown ──► Style ──► Core ──► Term, Text
 Tui ──────────────► Style
 ```
 
+### Term: `Pascaline.Term`
+
+Answers the questions every terminal UI needs first, per standard stream: is this a terminal, how many colors can it show, how wide is it, may we use hyperlinks and Unicode. The detection rules are pure functions that read environment variables through an injectable lookup, so they are fully testable without a real terminal.
+
+### Text: `Pascaline.Text`
+
+Everything a terminal layout needs to measure and shape text correctly:
+
+- UTF-8 decoding and encoding
+- display width in terminal cells (CJK and emoji take two, combining marks none)
+- ANSI escape sequences (colors, hyperlinks) are invisible and zero width
+- aligning, truncating and word-wrapping text without breaking styles
+
+Strings are UTF-8 byte strings (the Free Pascal default string). Character width follows the Unicode Character Database (generated tables), plus the common grapheme rules terminals implement: zero width joiner sequences, skin tone modifiers, regional indicator pairs (flags) and the emoji presentation selector `U+FE0F`.
+
 ## Layout
 
 ```text
