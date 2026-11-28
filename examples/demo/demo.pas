@@ -3,7 +3,7 @@ program demo;
 {$mode objfpc}{$H+}
 
 uses
-  SysUtils, Pascaline.Text;
+  SysUtils, Pascaline.Term, Pascaline.Text;
 
 const
   Esc = #27;
@@ -15,6 +15,7 @@ var
   Rows: array[0..2] of array[0..1] of string;
   I: Integer;
 begin
+  EnableUtf8Output;
   Sample := 'Pascaline ' + EncodeUtf8($1F680) + ' measures text in terminal cells: ' +
     EncodeUtf8($65E5) + EncodeUtf8($672C) + EncodeUtf8($8A9E) + ' takes two cells per character, ' +
     Esc + '[1;36mstyles' + Esc + '[0m survive a line break, and long words like ' +

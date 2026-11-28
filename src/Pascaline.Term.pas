@@ -229,7 +229,12 @@ end;
 
 procedure EnableUtf8Output;
 begin
+  {$IFDEF WINDOWS}
   SetConsoleOutputCP(CP_UTF8);
+  SetConsoleCP(CP_UTF8);
+  {$ENDIF}
+  SetMultiByteConversionCodePage(CP_UTF8);
+  DefaultSystemCodePage := CP_UTF8;
   SetTextCodePage(Output, CP_UTF8);
   SetTextCodePage(StdErr, CP_UTF8);
 end;
