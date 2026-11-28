@@ -38,10 +38,10 @@ $Variants = [ordered]@{ dark = $DarkTheme; light = $LightTheme }
 
 # name, program, arguments (stderr is captured as well)
 $Shots = @(
-    @{ Name = 'markdown';  Program = 'examples/markdown/bin/markdown'; Arguments = @() },
-    @{ Name = 'showcase';  Program = 'examples/showcase/bin/showcase'; Arguments = @() },
-    @{ Name = 'cli-help';  Program = 'examples/cli/bin/greet';         Arguments = @('--help') },
-    @{ Name = 'cli-error'; Program = 'examples/cli/bin/greet';         Arguments = @('helo') }
+    @{ Name = 'markdown';  Program = 'examples/markdown/.nik/bin/markdown'; Arguments = @() },
+    @{ Name = 'showcase';  Program = 'examples/showcase/.nik/bin/showcase'; Arguments = @() },
+    @{ Name = 'cli-help';  Program = 'examples/cli/.nik/bin/greet';         Arguments = @('--help') },
+    @{ Name = 'cli-error'; Program = 'examples/cli/.nik/bin/greet';         Arguments = @('helo') }
 )
 
 foreach ($example in 'cli', 'markdown', 'showcase') {
