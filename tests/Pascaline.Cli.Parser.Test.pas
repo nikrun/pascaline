@@ -38,6 +38,7 @@ type
     procedure ChecksTooManyArguments;
     procedure RejectsArgumentsForLeafCommandsWithoutArguments;
     procedure DoubleDashEndsTheFlags;
+    procedure HandsEverythingAfterDoubleDashToPassThroughCommands;
     procedure SelectsAGroupCommandWithoutError;
     procedure ChecksRequiredFlags;
     procedure AcceptsVariadicArguments;
@@ -250,6 +251,44 @@ begin
   AssertTrue(FParsed.Error = peNone);
   AssertFalse(FParsed.GetBool('clean'));
   AssertEquals('--clean', FParsed.Args[0]);
+end;
+
+procedure TParserTests.HandsEverythingAfterDoubleDashToPassThroughCommands;
+var
+  Tree, Runner: TCommand;
+  Flag: TFlagSpec;
+begin
+  Tree := TCommand.Create('x', 'Tool');
+  try
+    Runner := Tree.AddCommand(TCommand.Create('run', 'Run a program'));
+    Runner.PassThrough := True;
+    Runner.AddArgument('source', 'What to run', False, False);
+    Flag := BoolFlag('clean', #0, 'Rebuild');
+    Runner.AddFlag(Flag);
+
+    FreeAndNil(FParsed);
+    FParsed := ParseCommandLine(Tree, Args(['run', 'app.pas', '--clean', '--', '--port', '8080', 'a b']));
+    AssertTrue(FParsed.Error = peNone);
+    AssertTrue(FParsed.GetBool('clean'));
+    AssertEquals(1, Length(FParsed.Args));
+    AssertEquals('app.pas', FParsed.Args[0]);
+    AssertEquals(3, Length(FParsed.PassThroughArgs));
+    AssertEquals('--port', FParsed.PassThroughArgs[0]);
+    AssertEquals('a b', FParsed.PassThroughArgs[2]);
+
+    FreeAndNil(FParsed);
+    FParsed := ParseCommandLine(Tree, Args(['run', '--', '--port']));
+    AssertTrue(FParsed.Error = peNone);
+    AssertEquals(0, Length(FParsed.Args));
+    AssertEquals('--port', FParsed.PassThroughArgs[0]);
+
+    FreeAndNil(FParsed);
+    FParsed := ParseCommandLine(Tree, Args(['run', 'a', 'b', '--', 'c']));
+    AssertTrue(FParsed.Error = peTooManyArguments);
+  finally
+    FreeAndNil(FParsed);
+    Tree.Free;
+  end;
 end;
 
 procedure TParserTests.SelectsAGroupCommandWithoutError;

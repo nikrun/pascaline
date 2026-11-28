@@ -55,7 +55,7 @@ Styling as plain data, and the one contract everything that draws text implement
 
 - `Theme`: semantic roles (`trError`, `trMuted`, `trHeading`, …) instead of hard-coded colors. The default theme uses only the 16 ANSI colors, so the terminal's color scheme decides the look and text stays readable on light and dark backgrounds
 - `Border`: box drawing sets (square, rounded, heavy, double) with an automatic ASCII fallback
-- `Table`: columns get the width their content wants; when the table is too wide, columns shrink proportionally and cells wrap. Without a border it is a plain aligned list
+- `Table`: columns get the width their content wants; when the table is too wide, narrow columns stay whole and only the widest ones shrink and wrap. Without a border it is a plain aligned list
 - `Panel`: a frame with title around any renderable, plus horizontal rules
 - `Layout`: stacks (renderables below each other with a gap) and prefixes (bullets, quote bars, indentation)
 
@@ -79,7 +79,7 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
 
 - `Command`: the declarative model (name, summary, group, aliases, stability label, hidden, persistent flags, handler)
 - `Parser`: `--flag value`, `--flag=value`, `-f value`, `-fvalue`, short flag clusters, `--`, persistent flags, required flags and arguments, and "did you mean" suggestions for mistyped commands and flags
-- `Help`: pages in the layout of the GitHub and GitLab tools (USAGE, COMMANDS in groups, ARGUMENTS, FLAGS, GLOBAL FLAGS, EXAMPLES), styled by the theme
+- `Help`: pages in the layout of the GitHub and GitLab tools (USAGE, COMMANDS in groups, ARGUMENTS, FLAGS, GLOBAL FLAGS, EXAMPLES), styled by the theme. Command lists show names only and line up across groups
 - `Completion`: static completion scripts for bash, zsh, fish and PowerShell
 - `App`: `TCliApp.Run` runs the tree on the console and adds `help`, `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
 
@@ -94,6 +94,8 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
 </picture>
 
 Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). The library produces no JSON: a program that wants machine-readable output builds it itself.
+
+Two hooks let a program decide how failures are reported, for example as a JSON object: `TCliApp.OnException` (an exception in a handler: report it and return the exit code) and `TCliApp.OnUsageError` (an unknown command or flag, a missing argument). A command with `PassThrough` hands everything after `--` untouched to its handler (`Context.PassThroughArgs`), for commands that start another program.
 
 See [`examples/cli`](examples/cli/cli.pas).
 

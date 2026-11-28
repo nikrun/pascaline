@@ -19,7 +19,7 @@ unit Pascaline.Cli.App;
 interface
 
 uses
-  Pascaline.Text, Pascaline.Core.Render, Pascaline.Style.Theme, Pascaline.Cli.Command;
+  SysUtils, Pascaline.Text, Pascaline.Core.Render, Pascaline.Style.Theme, Pascaline.Cli.Command;
 
 const
   ExitOk = 0;
@@ -39,10 +39,24 @@ type
     property Errors: string read FErrors;
   end;
 
+  { Decides what an exception in a handler means: report it (through Context) and
+    return the exit code. Without one, the message is shown as "error: <message>"
+    and the exit code is ExitFailure. }
+  TExceptionHandler = function(Context: TCommandContext; Error: Exception): Integer;
+
+  { Decides how a usage mistake (unknown command or flag, missing argument, ...) is
+    reported and returns the exit code. Parsed.Error, ErrorMessage and Suggestion
+    describe the mistake. Without one, it is shown as an error with a hint and the
+    exit code is ExitUsage. }
+  TUsageErrorHandler = function(Parsed: TParseResult; const Options: TRenderOptions;
+    const Sink: ICliSink): Integer;
+
   TCliApp = class
   private
     FRoot: TCommand;
     FTheme: TTheme;
+    FOnException: TExceptionHandler;
+    FOnUsageError: TUsageErrorHandler;
     procedure ReportUsageError(const Command: TCommand; const Message, Suggestion: string;
       const Options: TRenderOptions; const Sink: ICliSink);
   public
@@ -58,12 +72,14 @@ type
 
     property Root: TCommand read FRoot;
     property Theme: TTheme read FTheme;
+    property OnException: TExceptionHandler read FOnException write FOnException;
+    property OnUsageError: TUsageErrorHandler read FOnUsageError write FOnUsageError;
   end;
 
 implementation
 
 uses
-  SysUtils, Pascaline.Term, Pascaline.Core.Style, Pascaline.Cli.Parser, Pascaline.Cli.Help,
+  Pascaline.Term, Pascaline.Core.Style, Pascaline.Cli.Parser, Pascaline.Cli.Help,
   Pascaline.Cli.Completion;
 
 type
@@ -184,6 +200,8 @@ begin
   try
     if Parsed.Error <> peNone then
     begin
+      if Assigned(FOnUsageError) then
+        Exit(FOnUsageError(Parsed, Options, Sink));
       ReportUsageError(Parsed.Command, Parsed.ErrorMessage, Parsed.Suggestion, Options, Sink);
       Exit(ExitUsage);
     end;
@@ -206,10 +224,13 @@ begin
         Result := Parsed.Command.Handler(Context);
       except
         on E: Exception do
-        begin
-          Context.EmitError(E.Message);
-          Result := ExitFailure;
-        end;
+          if Assigned(FOnException) then
+            Result := FOnException(Context, E)
+          else
+          begin
+            Context.EmitError(E.Message);
+            Result := ExitFailure;
+          end;
       end;
     finally
       Context.Free;

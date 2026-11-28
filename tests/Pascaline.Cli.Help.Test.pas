@@ -24,7 +24,7 @@ type
     procedure HidesHiddenCommandsAndFlags;
     procedure ListsGroupsAsOwnSections;
     procedure StylesHeadingsFromTheTheme;
-    procedure BuildsUsageLinesAndSignatures;
+    procedure BuildsUsageLines;
     procedure FallsBackToTheSummary;
     procedure WrapsToTheWidth;
   end;
@@ -71,12 +71,12 @@ begin
           '',
           'COMMANDS',
           '',
-          '  build [path] [--flags]  Compile a project',
-          '  exp [--flags]' + Blanks(11) + 'Try it (EXPERIMENTAL)',
+          '  build  Compile a project',
+          '  exp    Try it (EXPERIMENTAL)',
           '',
           'CORE',
           '',
-          '  sdk <command> [--flags]  Manage SDKs',
+          '  sdk    Manage SDKs',
           '',
           'FLAGS',
           '',
@@ -163,8 +163,8 @@ begin
   Output := Help(FRoot);
   AssertTrue(Pos('COMMANDS', Output) > 0);
   AssertTrue(Pos('CORE', Output) > Pos('COMMANDS', Output));
-  AssertTrue(Pos('sdk <command>', Output) > Pos('CORE', Output));
-  AssertTrue(Pos('build [path]', Output) < Pos('CORE', Output));
+  AssertTrue(Pos('sdk  ', Output) > Pos('CORE', Output));
+  AssertTrue(Pos('build  ', Output) < Pos('CORE', Output));
 end;
 
 procedure THelpTests.StylesHeadingsFromTheTheme;
@@ -177,15 +177,16 @@ begin
   AssertTrue(Pos(#27'[33mnik sdk install <version> [--flags]' + #27'[0m', Output) > 0);
 end;
 
-procedure THelpTests.BuildsUsageLinesAndSignatures;
+procedure THelpTests.BuildsUsageLines;
 begin
   AssertEquals('nik sdk <command> [--flags]', UsageLine(FRoot.FindChild('sdk')));
-  AssertEquals('build [path] [--flags]', CommandSignature(FRoot.FindChild('build')));
-  AssertEquals('sdk <command> [--flags]', CommandSignature(FRoot.FindChild('sdk')));
+  AssertEquals('nik build [path] [--flags]', UsageLine(FRoot.FindChild('build')));
   FRoot.FindChild('sdk').Handler := @Dummy;
-  AssertEquals('sdk [command] [--flags]', CommandSignature(FRoot.FindChild('sdk')));
+  AssertEquals('nik sdk [command] [--flags]', UsageLine(FRoot.FindChild('sdk')));
   FRoot.FindChild('exp').AddArgument('files', 'Files', True, True);
-  AssertEquals('exp <files...> [--flags]', CommandSignature(FRoot.FindChild('exp')));
+  AssertEquals('nik exp <files...> [--flags]', UsageLine(FRoot.FindChild('exp')));
+  FRoot.FindChild('build').PassThrough := True;
+  AssertEquals('nik build [path] [--flags] [-- args...]', UsageLine(FRoot.FindChild('build')));
 end;
 
 procedure THelpTests.FallsBackToTheSummary;

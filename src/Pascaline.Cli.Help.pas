@@ -23,9 +23,6 @@ function NewHelp(const Command: TCommand; const Theme: TTheme): IRenderable;
 { The usage line of a command, for example 'nik sdk install <version> [--flags]'. }
 function UsageLine(const Command: TCommand): string;
 
-{ How a command appears in a command list, for example 'sdk <command> [--flags]'. }
-function CommandSignature(const Command: TCommand): string;
-
 implementation
 
 uses
@@ -70,21 +67,6 @@ begin
       Result := True;
 end;
 
-function CommandSignature(const Command: TCommand): string;
-begin
-  Result := Command.Name;
-  if Command.ChildCount > 0 then
-  begin
-    if Assigned(Command.Handler) then
-      Result := Result + ' [command]'
-    else
-      Result := Result + ' <command>';
-  end;
-  Result := Result + ArgumentsSignature(Command);
-  if HasVisibleFlags(Command) then
-    Result := Result + ' [--flags]';
-end;
-
 function UsageLine(const Command: TCommand): string;
 begin
   Result := Command.Path;
@@ -98,6 +80,8 @@ begin
   Result := Result + ArgumentsSignature(Command);
   if HasVisibleFlags(Command) then
     Result := Result + ' [--flags]';
+  if Command.PassThrough then
+    Result := Result + ' [-- args...]';
 end;
 
 function StabilitySuffix(Stability: TStability): string;
@@ -164,15 +148,18 @@ end;
 procedure AddCommandSections(const Stack: IStack; const Command: TCommand; const Theme: TTheme);
 var
   Titles: array of string;
-  I, J: Integer;
+  I, J, NameWidth: Integer;
   Title: string;
   Known: Boolean;
   Table: ITable;
 begin
   Titles := nil;
+  NameWidth := 0;
   for I := 0 to Command.ChildCount - 1 do
     if not Command.Children[I].Hidden then
     begin
+      if TextWidth(Command.Children[I].Name) > NameWidth then
+        NameWidth := TextWidth(Command.Children[I].Name);
       Known := False;
       for J := 0 to High(Titles) do
         if Titles[J] = Command.Children[I].Group then
@@ -184,12 +171,13 @@ begin
       end;
     end;
 
+  // Names only, padded to one width, so the summaries line up across all groups.
   for J := 0 to High(Titles) do
   begin
     Table := TwoColumns(Theme);
     for I := 0 to Command.ChildCount - 1 do
       if (not Command.Children[I].Hidden) and (Command.Children[I].Group = Titles[J]) then
-        Table.AddRow([CommandSignature(Command.Children[I]),
+        Table.AddRow([AlignLeft(Command.Children[I].Name, NameWidth),
           Command.Children[I].Summary + StabilitySuffix(Command.Children[I].Stability)]);
     Title := Titles[J];
     if Title = '' then

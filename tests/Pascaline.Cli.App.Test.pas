@@ -30,6 +30,9 @@ type
     procedure ReportsUsageErrorsWithSuggestionAndHint;
     procedure EmitsRenderablesForHumans;
     procedure TurnsExceptionsIntoErrors;
+    procedure LetsTheCallerDecideWhatAnExceptionMeans;
+    procedure ExposesPassThroughArgumentsToHandlers;
+    procedure LetsTheCallerDecideHowUsageErrorsAreReported;
     procedure GeneratesCompletionScripts;
     procedure RejectsUnknownShells;
     procedure ChecksArgumentsOfBuiltInCommands;
@@ -148,6 +151,53 @@ begin
   AssertEquals(ExitFailure, Invoke(['boom']));
   AssertEquals('', FSink.Output);
   AssertEquals('error: kaboom' + LineEnding, FSink.Errors);
+end;
+
+function PassThroughHandler(Context: TCommandContext): Integer;
+begin
+  Context.WriteLine(IntToStr(Length(Context.Args)) + ':' + IntToStr(Length(Context.PassThroughArgs)) +
+    ':' + Context.PassThroughArgs[0]);
+  Result := 0;
+end;
+
+procedure TAppTests.ExposesPassThroughArgumentsToHandlers;
+var
+  Command: TCommand;
+begin
+  Command := FApp.Root.AddCommand(TCommand.Create('exec', 'Starts a program'));
+  Command.PassThrough := True;
+  Command.AddArgument('file', 'Program', False, False);
+  Command.Handler := @PassThroughHandler;
+  AssertEquals(0, Invoke(['exec', 'tool', '--', '--flag', 'x']));
+  AssertEquals(WithLineEnding('1:2:--flag'), FSink.Output);
+end;
+
+function ReportCode42(Context: TCommandContext; Error: Exception): Integer;
+begin
+  Context.WriteErrorLine('custom: ' + Error.Message);
+  Result := 42;
+end;
+
+procedure TAppTests.LetsTheCallerDecideWhatAnExceptionMeans;
+begin
+  FApp.OnException := @ReportCode42;
+  AssertEquals(42, Invoke(['boom']));
+  AssertEquals('custom: kaboom' + LineEnding, FSink.Errors);
+end;
+
+function ReportUsageAsOutput(Parsed: TParseResult; const Options: TRenderOptions;
+  const Sink: ICliSink): Integer;
+begin
+  Sink.WriteOut('usage: ' + Parsed.ErrorMessage + ' / ' + Parsed.Suggestion + LineEnding);
+  Result := 7;
+end;
+
+procedure TAppTests.LetsTheCallerDecideHowUsageErrorsAreReported;
+begin
+  FApp.OnUsageError := @ReportUsageAsOutput;
+  AssertEquals(7, Invoke(['bild']));
+  AssertEquals('usage: unknown command "bild" for "nik" / build' + LineEnding, FSink.Output);
+  AssertEquals('', FSink.Errors);
 end;
 
 procedure TAppTests.GeneratesCompletionScripts;

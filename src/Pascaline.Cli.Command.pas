@@ -71,6 +71,7 @@ type
     FAliases: TTextLines;
     FStability: TStability;
     FHidden: Boolean;
+    FPassThrough: Boolean;
     FHandler: TCommandHandler;
     FParent: TCommand;
     FChildren: TObjectList;
@@ -113,6 +114,9 @@ type
     property Version: string read FVersion write FVersion;
     property Stability: TStability read FStability write FStability;
     property Hidden: Boolean read FHidden write FHidden;
+    { True: everything after "--" is handed to the handler untouched (PassThroughArgs),
+      for commands that start another program. The arguments before "--" are checked as usual. }
+    property PassThrough: Boolean read FPassThrough write FPassThrough;
     property Handler: TCommandHandler read FHandler write FHandler;
     property Parent: TCommand read FParent;
     property Aliases: TTextLines read FAliases;
@@ -126,6 +130,7 @@ type
     FValues: TStringList;
     FCommand: TCommand;
     FArgs: TTextLines;
+    FPassThroughArgs: TTextLines;
     FHelpRequested: Boolean;
     FVersionRequested: Boolean;
     FError: TParseError;
@@ -144,6 +149,7 @@ type
 
     property Command: TCommand read FCommand write FCommand;
     property Args: TTextLines read FArgs write FArgs;
+    property PassThroughArgs: TTextLines read FPassThroughArgs write FPassThroughArgs;
     property HelpRequested: Boolean read FHelpRequested write FHelpRequested;
     property VersionRequested: Boolean read FVersionRequested write FVersionRequested;
     property Error: TParseError read FError;
@@ -161,6 +167,7 @@ type
     FOptions: TRenderOptions;
     function GetCommand: TCommand;
     function GetArgs: TTextLines;
+    function GetPassThroughArgs: TTextLines;
   public
     constructor Create(const Parsed: TParseResult; const Sink: ICliSink; const Theme: TTheme;
       const Options: TRenderOptions);
@@ -180,6 +187,8 @@ type
 
     property Command: TCommand read GetCommand;
     property Args: TTextLines read GetArgs;
+    { Arguments after "--" of a command with PassThrough. }
+    property PassThroughArgs: TTextLines read GetPassThroughArgs;
     property Theme: TTheme read FTheme;
     property Options: TRenderOptions read FOptions;
   end;
@@ -472,6 +481,11 @@ end;
 function TCommandContext.GetArgs: TTextLines;
 begin
   Result := FParsed.Args;
+end;
+
+function TCommandContext.GetPassThroughArgs: TTextLines;
+begin
+  Result := FParsed.PassThroughArgs;
 end;
 
 function TCommandContext.FlagIsSet(const Name: string): Boolean;

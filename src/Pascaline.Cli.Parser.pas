@@ -5,7 +5,8 @@
     - the first words that name sub commands select the command
     - --name, --name=value, --name value, -n, -n value, -nvalue, and clusters
       of boolean short flags (-abc)
-    - -- ends the flags, everything after it is a positional argument
+    - -- ends the flags, everything after it is a positional argument (for a command
+      with PassThrough: handed over untouched, see TParseResult.PassThroughArgs)
     - persistent flags of a command are accepted on all its sub commands
     - --help / -h always ask for help, --version / -V when the root has a version
     - mistakes yield an error and, when a close match exists, a suggestion
@@ -90,6 +91,7 @@ type
     FIndex: Integer;
     FResult: TParseResult;
     FPositional: TTextLines;
+    FPassThrough: TTextLines;
     FFlagsDone: Boolean;
     procedure AddPositional(const Value: string);
     function VisibleFlagNames: TTextLines;
@@ -346,6 +348,11 @@ begin
     Inc(FIndex);
     if FFlagsDone or (Length(Arg) < 2) or (Arg[1] <> '-') then
       HandleWord(Arg)
+    else if (Arg = '--') and FCurrent.PassThrough then
+    begin
+      FPassThrough := Copy(FArgs, FIndex, Length(FArgs) - FIndex);
+      FIndex := Length(FArgs);
+    end
     else if Arg = '--' then
       FFlagsDone := True
     else if Copy(Arg, 1, 2) = '--' then
@@ -356,6 +363,7 @@ begin
 
   FResult.Command := FCurrent;
   FResult.Args := FPositional;
+  FResult.PassThroughArgs := FPassThrough;
   if (FResult.Error = peNone) and (not FResult.HelpRequested) and
      (not FResult.VersionRequested) then
     Validate;
