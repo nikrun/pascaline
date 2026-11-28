@@ -17,6 +17,9 @@ jobs:
       - run: pwsh scripts/screenshots.ps1
       # freeze renders at a high resolution; halve the PNGs for crisp but small images.
       - run: mogrify -resize 50% screenshots/*.png
+      # The light screenshots have a white background like the README page: give them a thin gray
+      # frame (freeze ignores --background and its own border is too thin to survive the scaling).
+      - run: mogrify -background white -alpha remove -alpha off -bordercolor '#d0d7de' -border 2 screenshots/*-light.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
