@@ -15,6 +15,8 @@ jobs:
           go install github.com/charmbracelet/freeze@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - run: pwsh scripts/screenshots.ps1
+      # freeze renders at a high resolution; halve the PNGs for crisp but small images.
+      - run: mogrify -resize 50% screenshots/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

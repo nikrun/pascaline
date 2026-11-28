@@ -23,7 +23,7 @@ The generation process is automated by [`scripts/screenshots.ps1`](../../scripts
    - `FORCE_COLOR=3` (forces ANSI/TrueColor detection)
    - `LC_ALL=C.UTF-8` (ensures UTF-8 box drawing and symbols)
 3. **Rendering with `freeze`**: The raw ANSI stream is piped to [freeze](https://github.com/charmbracelet/freeze) (`--language ansi --window --padding 20`) twice, once with the `github-dark` theme and once with the `github` theme, which renders terminal window PNG and SVG images. Every screenshot therefore exists as `<name>-dark.*` and `<name>-light.*`; the `README.md` picks the right one with a `<picture>` element and `prefers-color-scheme`.
-4. **Resizing**: The images in this folder are scaled by 50% to maintain crisp high-DPI (Retina) quality on GitHub while keeping the repository lightweight.
+4. **Resizing**: In the GitHub Actions workflow the PNGs are scaled by 50% with ImageMagick (`mogrify -resize 50%`) to maintain crisp high-DPI (Retina) quality on GitHub while keeping the repository lightweight. The script itself and the SVGs stay at full size, so a local run must be scaled the same way before the images are copied here.
 
 ## Regenerating
 
@@ -35,4 +35,4 @@ pwsh scripts/screenshots.ps1
 ```
 
 ### In GitHub Actions
-Go to **Actions → Screenshots → Run workflow** (`.github/workflows/screenshots.yml`). The action runs on `ubuntu-latest`, compiles the examples, runs `freeze`, and provides the generated images as a downloadable artifact.
+Go to **Actions → Screenshots → Run workflow** (`.github/workflows/screenshots.yml`). The action runs on `ubuntu-latest`, compiles the examples, runs `freeze`, scales the PNGs by 50% and provides the generated images as a downloadable artifact.
