@@ -2,8 +2,8 @@
   Pascaline.Style.Table - tables that fit the terminal.
 
   Columns get the width their content wants. When the table is wider than the
-  terminal, the columns share the available width in proportion to how much
-  they can shrink, and cell text is word-wrapped. Without a border the table
+  terminal, the columns share the available width fairly: narrow columns stay
+  whole and only the widest ones shrink, and cell text is word-wrapped. Without a border the table
   looks like a plain list of aligned columns (the style of command overviews).
 
   A table is an IRenderable, so it can be wrapped in a panel or combined with
@@ -95,53 +95,57 @@ begin
     Inc(Result, Values[I]);
 end;
 
-{ Distributes Available cells over columns that want between Min and Max. }
-function FitWidths(const MinWidths, MaxWidths: TIntArray; Available: Integer): TIntArray;
+{ The width every column gets at "water level" Level: as wide as it wants, but
+  at least Floor and at most Cap. }
+function WidthAtLevel(Level, Floor, Cap: Integer): Integer;
+begin
+  Result := Level;
+  if Result < Floor then
+    Result := Floor;
+  if Result > Cap then
+    Result := Cap;
+end;
+
+{ Shares Available cells: all columns are raised to the same width, except that
+  no column gets less than its Floor or more than its Cap. Narrow columns reach
+  their Cap first, so only the widest columns wrap. Cells that remain after the
+  highest whole level go to the columns that can still grow, from the left. }
+function ShareWidths(const Floors, Caps: TIntArray; Available: Integer): TIntArray;
 var
-  Count, I, Extra, Span, Leftover, Widest: Integer;
+  Count, I, Level, Total, Leftover, Highest: Integer;
   Progress: Boolean;
 begin
-  Count := Length(MinWidths);
-  if Available < Count then
-    Available := Count;
-
+  Count := Length(Floors);
   Result := nil;
   SetLength(Result, Count);
-  if Sum(MaxWidths) <= Available then
-  begin
-    for I := 0 to Count - 1 do
-      Result[I] := MaxWidths[I];
-    Exit;
-  end;
 
-  if Sum(MinWidths) >= Available then
-  begin
-    for I := 0 to Count - 1 do
-      Result[I] := MinWidths[I];
-    while Sum(Result) > Available do
-    begin
-      Widest := 0;
-      for I := 1 to Count - 1 do
-        if Result[I] > Result[Widest] then
-          Widest := I;
-      if Result[Widest] <= 1 then
-        Break;
-      Dec(Result[Widest]);
-    end;
-    Exit;
-  end;
-
-  Extra := Available - Sum(MinWidths);
-  Span := Sum(MaxWidths) - Sum(MinWidths);
+  Highest := 0;
   for I := 0 to Count - 1 do
-    Result[I] := MinWidths[I] + (Extra * (MaxWidths[I] - MinWidths[I])) div Span;
+    if Caps[I] > Highest then
+      Highest := Caps[I];
 
-  Leftover := Available - Sum(Result);
+  Level := Highest;
+  repeat
+    Total := 0;
+    for I := 0 to Count - 1 do
+      Inc(Total, WidthAtLevel(Level, Floors[I], Caps[I]));
+    if (Total <= Available) or (Level <= 0) then
+      Break;
+    Dec(Level);
+  until False;
+
+  Leftover := Available;
+  for I := 0 to Count - 1 do
+  begin
+    Result[I] := WidthAtLevel(Level, Floors[I], Caps[I]);
+    Dec(Leftover, Result[I]);
+  end;
+
   while Leftover > 0 do
   begin
     Progress := False;
     for I := 0 to Count - 1 do
-      if (Leftover > 0) and (Result[I] < MaxWidths[I]) then
+      if (Leftover > 0) and (Result[I] < Caps[I]) then
       begin
         Inc(Result[I]);
         Dec(Leftover);
@@ -150,6 +154,34 @@ begin
     if not Progress then
       Break;
   end;
+end;
+
+{ Distributes Available cells over columns that want between Min and Max. When
+  every word fits, columns keep their words whole; when it cannot, the widest
+  columns are cut first and narrow ones stay whole. }
+function FitWidths(const MinWidths, MaxWidths: TIntArray; Available: Integer): TIntArray;
+var
+  Count, I: Integer;
+  Ones: TIntArray;
+begin
+  Count := Length(MinWidths);
+  if Available < Count then
+    Available := Count;
+
+  if Sum(MaxWidths) <= Available then
+  begin
+    Result := Copy(MaxWidths, 0, Count);
+    Exit;
+  end;
+
+  if Sum(MinWidths) <= Available then
+    Exit(ShareWidths(MinWidths, MaxWidths, Available));
+
+  Ones := nil;
+  SetLength(Ones, Count);
+  for I := 0 to Count - 1 do
+    Ones[I] := 1;
+  Result := ShareWidths(Ones, MaxWidths, Available);
 end;
 
 function AlignCell(const Value: string; Width: Integer; Align: TColumnAlign): string;

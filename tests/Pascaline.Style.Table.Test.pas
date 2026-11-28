@@ -21,6 +21,8 @@ type
     procedure FillsMissingCells;
     procedure ShrinksColumnsAndWrapsCells;
     procedure OverflowsOnlyWhenWordsCannotShrink;
+    procedure KeepsNarrowColumnsWholeAndShrinksTheWidestOne;
+    procedure KeepsWordsWholeWhileTheyFit;
     procedure MeasuresBorderedWidth;
     procedure AppliesHeaderAndColumnStyles;
     procedure EmptyTableRendersNothing;
@@ -183,6 +185,38 @@ begin
   AssertTrue(Length(Lines) >= 5);
   for I := 1 to High(Lines) do
     AssertEquals(SegmentLineWidth(Lines[0]), SegmentLineWidth(Lines[I]));
+end;
+
+procedure TTableTests.KeepsNarrowColumnsWholeAndShrinksTheWidestOne;
+var
+  Table: ITable;
+begin
+  Table := NewTable;
+  Table.AddColumn('SIZE', caRight);
+  Table.AddColumn('PATH', caLeft);
+  Table.AddRow(['588.3 MB', 'C:/very/long/path/that/cannot/break/at/spaces']);
+  // 40 cells: the narrow SIZE column keeps its 8, only PATH is cut.
+  AssertEquals(
+    Join(['    SIZE  PATH',
+          '588.3 MB  C:/very/long/path/that/cannot/',
+          '          break/at/spaces']),
+    Plain(Table, 40, True));
+end;
+
+procedure TTableTests.KeepsWordsWholeWhileTheyFit;
+var
+  Table: ITable;
+begin
+  Table := NewTable;
+  Table.AddColumn('A', caLeft);
+  Table.AddColumn('B', caLeft);
+  Table.AddRow(['alpha-beta-gamma', 'one two three four five six seven']);
+  // The long word of column A fits next to B, so only B wraps at spaces.
+  AssertEquals(
+    Join(['A                 B',
+          'alpha-beta-gamma  one two three four',
+          '                  five six seven']),
+    Plain(Table, 40, True));
 end;
 
 procedure TTableTests.MeasuresBorderedWidth;
