@@ -58,7 +58,13 @@ $env:LC_ALL = 'C.UTF-8'
 
 foreach ($shot in $Shots) {
     $ansi = Join-Path $Out "$($shot.Name).ansi"
-    $program = Join-Path $Root ($shot.Program + $Extension)
+    $program = $null
+    # Newer nik versions build into .nik/bin, older ones into bin.
+    foreach ($dir in '.nik/bin', 'bin') {
+        $candidate = Join-Path $Root ($shot.Program.Replace('/.nik/bin/', "/$dir/") + $Extension)
+        if (Test-Path $candidate) { $program = $candidate; break }
+    }
+    if (-not $program) { throw "Built program not found for $($shot.Program)" }
 
     $ErrorActionPreference = 'Continue'
     & $program @($shot.Arguments) 2>&1 | ForEach-Object { "$_" } | Set-Content -Encoding utf8 $ansi
