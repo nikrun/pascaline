@@ -8,10 +8,10 @@ All screenshots are generated directly from the real Pascal programs in `example
 
 | Screenshot | Source program | Command | What it shows |
 |---|---|---|---|
-| `showcase.png` | [`examples/showcase/showcase.pas`](../../examples/showcase/showcase.pas) | `./showcase` | Auto-fitting tables, borders, panels, rules |
-| `markdown.png` | [`examples/markdown/markdown.pas`](../../examples/markdown/markdown.pas) | `./markdown` | Rendered Markdown with headings, lists, code blocks, OSC-8 hyperlinks |
-| `cli-help.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet --help` | Auto-generated CLI help page in GitHub/GitLab style |
-| `cli-error.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet helo` | Levenshtein suggestion (*"unknown command 'helo'. Did you mean 'help'?"*) |
+| `showcase-{dark,light}.png` | [`examples/showcase/showcase.pas`](../../examples/showcase/showcase.pas) | `./showcase` | Auto-fitting tables, borders, panels, rules |
+| `markdown-{dark,light}.png` | [`examples/markdown/markdown.pas`](../../examples/markdown/markdown.pas) | `./markdown` | Rendered Markdown with headings, lists, code blocks, OSC-8 hyperlinks |
+| `cli-help-{dark,light}.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet --help` | Auto-generated CLI help page in GitHub/GitLab style |
+| `cli-error-{dark,light}.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet helo` | Levenshtein suggestion (*"unknown command 'helo'. Did you mean 'help'?"*) |
 
 ## How they are generated
 
@@ -22,7 +22,7 @@ The generation process is automated by [`scripts/screenshots.ps1`](../../scripts
    - `COLUMNS=96` (fixed terminal width)
    - `FORCE_COLOR=3` (forces ANSI/TrueColor detection)
    - `LC_ALL=C.UTF-8` (ensures UTF-8 box drawing and symbols)
-3. **Rendering with `freeze`**: The raw ANSI stream is piped to [freeze](https://github.com/charmbracelet/freeze) (`--language ansi --theme github-dark --window --padding 20`), which renders terminal window PNG and SVG images.
+3. **Rendering with `freeze`**: The raw ANSI stream is piped to [freeze](https://github.com/charmbracelet/freeze) (`--language ansi --window --padding 20`) twice, once with the `github-dark` theme and once with the `github` theme, which renders terminal window PNG and SVG images. Every screenshot therefore exists as `<name>-dark.*` and `<name>-light.*`; the `README.md` picks the right one with a `<picture>` element and `prefers-color-scheme`.
 4. **Resizing**: The images in this folder are scaled by 50% to maintain crisp high-DPI (Retina) quality on GitHub while keeping the repository lightweight.
 
 ## Regenerating

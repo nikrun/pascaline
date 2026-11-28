@@ -2,7 +2,10 @@
 
 Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANSI-aware text, styling, Markdown, command-line interfaces and text user interfaces.
 
-![Pascaline Showcase](docs/images/showcase.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase-dark.png">
+  <img alt="Pascaline Showcase" src="docs/images/showcase-light.png">
+</picture>
 
 Pascaline is **one repository with small, strictly layered units**. Pascal's unit of dependency is the `uses` clause: units you do not use are not compiled, so you take only what you need. No dependencies beyond the Free Pascal RTL. Requires Free Pascal 3.2.2 or newer.
 
@@ -65,7 +68,10 @@ Styling as plain data, and the one contract everything that draws text implement
 - Links become hyperlinks where the terminal supports them and read `text (url)` otherwise
 - Not supported: setext headings, indented code blocks, HTML, reference-style links, styled text inside table cells
 
-![Pascaline Markdown Rendering](docs/images/markdown.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/markdown-dark.png">
+  <img alt="Pascaline Markdown Rendering" src="docs/images/markdown-light.png">
+</picture>
 
 ### Cli: `Pascaline.Cli.*`
 
@@ -77,9 +83,15 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
 - `Completion`: static completion scripts for bash, zsh, fish and PowerShell
 - `App`: `TCliApp.Run` runs the tree on the console and adds `help`, `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
 
-![Pascaline CLI Help](docs/images/cli-help.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cli-help-dark.png">
+  <img alt="Pascaline CLI Help" src="docs/images/cli-help-light.png">
+</picture>
 
-![Pascaline CLI Error Suggestions](docs/images/cli-error.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cli-error-dark.png">
+  <img alt="Pascaline CLI Error Suggestions" src="docs/images/cli-error-light.png">
+</picture>
 
 Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). The library produces no JSON: a program that wants machine-readable output builds it itself.
 

@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Renders the examples to SVG and PNG screenshots for the README.
+    Renders the examples to SVG and PNG screenshots for the README, each in a
+    dark and a light variant (<name>-dark.png, <name>-light.png).
 
 .DESCRIPTION
     Builds the examples with nik, runs them with colors forced and a fixed width
@@ -17,7 +18,8 @@
 param(
     [string]$OutDir = 'screenshots',
     [int]$Columns = 96,
-    [string]$Theme = 'github-dark'
+    [string]$DarkTheme = 'github-dark',
+    [string]$LightTheme = 'github'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,6 +32,9 @@ $Extension = if ($IsWindows) { '.exe' } else { '' }
 if (-not (Get-Command freeze -ErrorAction SilentlyContinue)) {
     throw 'freeze not found. Install it with: go install github.com/charmbracelet/freeze@latest'
 }
+
+# Every screenshot is rendered twice: <name>-dark.* and <name>-light.*
+$Variants = [ordered]@{ dark = $DarkTheme; light = $LightTheme }
 
 # name, program, arguments (stderr is captured as well)
 $Shots = @(
@@ -61,10 +66,12 @@ foreach ($shot in $Shots) {
 
     # freeze reads standard input when it is not a terminal, so the file goes in through the pipe.
     $text = Get-Content -Raw -Encoding utf8 $ansi
-    foreach ($format in 'svg', 'png') {
-        $text | freeze --language ansi --theme $Theme --window --padding 20 `
-            --output (Join-Path $Out "$($shot.Name).$format")
-        if ($LASTEXITCODE -ne 0) { throw "freeze failed for $($shot.Name).$format" }
+    foreach ($variant in $Variants.Keys) {
+        foreach ($format in 'svg', 'png') {
+            $text | freeze --language ansi --theme $Variants[$variant] --window --padding 20 `
+                --output (Join-Path $Out "$($shot.Name)-$variant.$format")
+            if ($LASTEXITCODE -ne 0) { throw "freeze failed for $($shot.Name)-$variant.$format" }
+        }
     }
-    Write-Host "Rendered $($shot.Name)"
+    Write-Host "Rendered $($shot.Name) (dark, light)"
 }
