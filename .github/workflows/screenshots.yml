@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: nikrun/github-setup-nik@v1
+      - uses: nikrun/github-setup@v1
       - run: |
           go install github.com/charmbracelet/freeze@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"

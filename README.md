@@ -144,7 +144,7 @@ nik build -m examples/probe   # builds an example, which depends on this package
 nik build -m examples/demo
 ```
 
-CI (`.github/workflows/ci.yml`) uses [`nikrun/github-setup-nik`](https://github.com/nikrun/github-setup-nik) and runs the same commands on Windows, Linux and macOS, plus the layering check:
+CI (`.github/workflows/ci.yml`) uses [`nikrun/github-setup`](https://github.com/nikrun/github-setup) and runs the same commands on Windows, Linux and macOS, plus the layering check:
 
 ```powershell
 .\scripts\check-layers.ps1

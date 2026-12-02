@@ -16,7 +16,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - uses: nikrun/github-setup-nik@v1
+      - uses: nikrun/github-setup@v1
       - run: pwsh scripts/check-layers.ps1
       - run: nik test
       - run: for example in examples/*/; do nik build -m "$example"; done
