@@ -1,5 +1,4 @@
 # Build output
-.cache/
 
 # FPC build artifacts
 *.ppu
