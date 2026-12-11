@@ -14,22 +14,36 @@ unit Pascaline.Style.Border;
 interface
 
 type
-  TBorderKind = (bkNone, bkAscii, bkSquare, bkRounded, bkHeavy, bkDouble);
+  { Box-drawing border style for panels and tables. }
+  TBorderKind = (
+    bkNone,    // No border frame; renderers omit border characters
+    bkAscii,   // Plain ASCII box characters (`+`, `-`, `|`)
+    bkSquare,  // Single-line Unicode box drawing with sharp corners
+    bkRounded, // Single-line Unicode box drawing with rounded corners
+    bkHeavy,   // Thick Unicode box drawing
+    bkDouble   // Double-line Unicode box drawing
+  );
 
+  { Character set used to draw borders, dividers, and table grid junctions. }
   TBorderChars = record
-    Horizontal, Vertical: string;
-    TopLeft, TopRight, BottomLeft, BottomRight: string;
-    Cross: string;       // where lines meet in all four directions
-    TeeDown: string;     // top edge junction
-    TeeUp: string;       // bottom edge junction
-    TeeRight: string;    // left edge junction
-    TeeLeft: string;     // right edge junction
+    Horizontal: string;  // Horizontal line glyph (top, bottom, and row dividers)
+    Vertical: string;    // Vertical line glyph (left, right, and column dividers)
+    TopLeft: string;     // Top-left corner glyph
+    TopRight: string;    // Top-right corner glyph
+    BottomLeft: string;  // Bottom-left corner glyph
+    BottomRight: string; // Bottom-right corner glyph
+    Cross: string;       // Four-way interior grid intersection glyph
+    TeeDown: string;     // Top-edge T-junction connecting downward
+    TeeUp: string;       // Bottom-edge T-junction connecting upward
+    TeeRight: string;    // Left-edge T-junction connecting rightward
+    TeeLeft: string;     // Right-edge T-junction connecting leftward
   end;
 
-{ Characters for a border kind. Without Unicode every kind except bkNone is ASCII. }
+{ Returns the border glyphs for `Kind`. When `Unicode` is `False`, every kind
+  other than `bkNone` falls back to `bkAscii`. }
 function BorderChars(Kind: TBorderKind; Unicode: Boolean): TBorderChars;
 
-{ Value repeated Count times; '' for Count <= 0. }
+{ Returns `Value` repeated `Count` times, or `''` when `Count <= 0`. }
 function RepeatText(const Value: string; Count: Integer): string;
 
 implementation

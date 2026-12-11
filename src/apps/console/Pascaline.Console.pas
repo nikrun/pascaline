@@ -20,41 +20,75 @@ uses
   Pascaline.Style.Theme;
 
 const
+  { Default minimum interval in milliseconds between live-region redraws. }
   DefaultLiveIntervalMs = 60;
 
 type
+  { Monotonic millisecond clock callback used to throttle live-region updates. }
   TConsoleClock = function: QWord;
 
+  { Output abstraction used by `TConsole` for stdout, stderr, and flushing.
+    Implement this interface to capture console output in tests or custom hosts. }
   IConsoleSink = interface
+    { Writes raw text or ANSI escape sequences to standard output. }
     procedure WriteRaw(const Value: string);
+    { Writes raw text or ANSI escape sequences to standard error. }
     procedure WriteErrRaw(const Value: string);
+    { Flushes buffered standard output. }
     procedure FlushOut;
   end;
 
-  { Collects output in strings and counts flushes; for tests. }
+  { In-memory `IConsoleSink` that collects stdout and stderr strings and counts
+    flushes for deterministic testing. }
   TConsoleBufferSink = class(TInterfacedObject, IConsoleSink)
   private
     FOutput: string;
     FErrors: string;
     FFlushCount: Integer;
   public
+    { Appends `Value` to the captured `Output` buffer. }
     procedure WriteRaw(const Value: string);
+    { Appends `Value` to the captured `Errors` buffer. }
     procedure WriteErrRaw(const Value: string);
+    { Increments `FlushCount`. }
     procedure FlushOut;
+    { Resets `Output`, `Errors`, and `FlushCount` to empty/zero. }
     procedure Clear;
+    { Accumulated standard output written through `WriteRaw`. }
     property Output: string read FOutput;
+    { Accumulated standard error output written through `WriteErrRaw`. }
     property Errors: string read FErrors;
+    { Number of `FlushOut` calls recorded since creation or last `Clear`. }
     property FlushCount: Integer read FFlushCount;
   end;
 
-  { Writes to process stdout and stderr and flushes stdout on demand. }
+  { Default `IConsoleSink` that writes directly to process `Output` and `ErrOutput`. }
   TStdConsoleSink = class(TInterfacedObject, IConsoleSink)
   public
+    { Writes `Value` to standard output (`System.Write`). }
     procedure WriteRaw(const Value: string);
+    { Writes `Value` to standard error (`ErrOutput`). }
     procedure WriteErrRaw(const Value: string);
+    { Flushes `Output`. }
     procedure FlushOut;
   end;
 
+  { Scrollback console writer and inline live-region manager.
+
+    Bundles detected `TTermCapabilities`, `TRenderOptions`, a semantic `TTheme`,
+    and an `IConsoleSink`. Live regions (`BeginLive` / `UpdateLive` / `EndLive`)
+    overwrite in place without flicker on interactive terminals and degrade
+    cleanly to final status lines in pipes and CI logs.
+
+    ```pascal
+    Console := NewConsole;
+    try
+      Console.WriteLineStyled('Building project...', trPrimary);
+      Console.Render(NewPanel(NewText('All checks passed'), 'Summary'));
+    finally
+      Console.Free;
+    end;
+    ``` }
   TConsole = class
   private
     FCapabilities: TTermCapabilities;
@@ -72,36 +106,89 @@ type
     procedure ClearLiveRegion;
     procedure RestoreCursor;
   public
+    { Creates a console configured with `Caps`, `AppTheme`, and `OutputSink`.
+      When `OutputSink` is `nil`, a `TStdConsoleSink` is created automatically. }
     constructor Create(const Caps: TTermCapabilities; const AppTheme: TTheme;
       const OutputSink: IConsoleSink);
+    { Restores the terminal cursor if it is still hidden by an active live region. }
     destructor Destroy; override;
 
+    { Writes `Value` directly to standard output without a trailing newline or flush. }
     procedure Write(const Value: string);
+    { Writes `Value` followed by `LineEnding` and flushes standard output. }
     procedure WriteLine(const Value: string = '');
+    { Renders `Value` with the style for `TargetRole` without a trailing newline. }
     procedure WriteStyled(const Value: string; TargetRole: TThemeRole);
+    { Renders `Value` with the style for `TargetRole`, appends `LineEnding`, and flushes. }
     procedure WriteLineStyled(const Value: string; TargetRole: TThemeRole);
+    { Renders `Value` using `trError` and writes it with `LineEnding` to standard error. }
     procedure WriteError(const Value: string);
+    { Renders `Item` using `Options`, writes it with `LineEnding` to standard output,
+      and flushes. Does nothing when `Item` is `nil`. }
     procedure Render(const Item: IRenderable);
 
+    { Enters live-region mode and hides the cursor on interactive terminals.
+      No-op if a live region is already active. }
     procedure BeginLive;
+    { Returns `True` when a live-region redraw is allowed: requires an interactive
+      terminal and either `Force = True`, first update, `MinUpdateIntervalMs = 0`,
+      an unassigned `Clock`, or elapsed time >= `MinUpdateIntervalMs`. }
     function ShouldUpdateLive(Force: Boolean = False): Boolean;
+    { Redraws the live region with `Item`.
+
+      * Automatically calls `BeginLive` if not yet active.
+      * Does nothing on non-TTY streams or when `Item` is `nil`.
+      * Throttles via `ShouldUpdateLive(Force)` and skips identical frames unless `Force` is `True`. }
     procedure UpdateLive(const Item: IRenderable; Force: Boolean = False);
+    { Leaves live-region mode, optionally replacing the live region with
+      `FinalText` followed by `LineEnding`, restores the cursor, and flushes. }
     procedure EndLive(const FinalText: string = '');
+    { Leaves live-region mode, replacing the live region with `Item` rendered via
+      `Options` (or clearing it when `Item` is `nil`). }
     procedure EndLiveRenderable(const Item: IRenderable);
+    { Leaves live-region mode with a themed completion status line: Unicode
+      checkmark/cross (`trSuccess` / `trError`) or `[OK]` / `[FAIL]` in ASCII mode,
+      followed by `Caption`. }
     procedure EndLiveStatus(Success: Boolean; const Caption: string);
 
+    { Terminal capabilities captured when this console was created. }
     property Capabilities: TTermCapabilities read FCapabilities;
+    { Rendering options (`Width`, `Profile`, `Hyperlinks`, `Unicode`) used by `Render` and live updates. }
     property Options: TRenderOptions read FOptions write FOptions;
+    { Active semantic theme used by styled output helpers and status lines. }
     property Theme: TTheme read FTheme write FTheme;
+    { Active `IConsoleSink` receiving output and error streams. }
     property Sink: IConsoleSink read FSink;
+    { `True` while inside an active `BeginLive` .. `EndLive` session. }
     property LiveActive: Boolean read FLiveActive;
+    { Minimum interval in milliseconds between throttled live-region updates
+      (default: `DefaultLiveIntervalMs`). Set to `0` to disable throttling. }
     property MinUpdateIntervalMs: QWord read FMinUpdateIntervalMs write FMinUpdateIntervalMs;
+    { Clock callback used for live-region throttling (default: `SystemConsoleClock`). }
     property Clock: TConsoleClock read FClock write FClock;
   end;
 
+{ Default monotonic millisecond clock backed by `SysUtils.GetTickCount64`. }
 function SystemConsoleClock: QWord;
+
+{ Enables UTF-8 output, detects capabilities on `tsStdOut`, and creates a
+  `TConsole` with `DefaultTheme`.
+
+  **Ownership:** The caller is responsible for freeing the returned `TConsole`. }
 function NewConsole: TConsole; overload;
+
+{ Enables UTF-8 output, detects capabilities on `tsStdOut`, and creates a
+  `TConsole` with `AppTheme`.
+
+  **Ownership:** The caller is responsible for freeing the returned `TConsole`. }
 function NewConsole(const AppTheme: TTheme): TConsole; overload;
+
+{ Creates a test-friendly `TConsole` backed by a new `TConsoleBufferSink`
+  (returned via `BufferSink`), with `MinUpdateIntervalMs = 0` and
+  `Hyperlinks = False`.
+
+  **Ownership:** The caller frees the returned `TConsole`; `BufferSink` is
+  interface-managed. }
 function NewBufferedConsole(IsTty, Unicode: Boolean; Columns: Integer;
   Profile: TColorProfile; out BufferSink: TConsoleBufferSink): TConsole;
 

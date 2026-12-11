@@ -18,86 +18,131 @@ uses
   Pascaline.Term;
 
 type
-  TTextColorKind = (ckDefault, ckIndexed, ckRgb);
+  { Representation kind of a `TTextColor`. }
+  TTextColorKind = (
+    ckDefault, // Terminal default foreground or background color
+    ckIndexed, // Index into the 256-color palette (0..15 are the 16 ANSI colors)
+    ckRgb      // 24-bit TrueColor RGB value
+  );
 
+  { 24-bit RGB color triplet with channel values in `0..255`. }
   TRgb = record
-    Red, Green, Blue: Byte;
+    Red: Byte;   // Red channel (`0..255`)
+    Green: Byte; // Green channel (`0..255`)
+    Blue: Byte;  // Blue channel (`0..255`)
   end;
 
-  { Default terminal color, an index into the 256 color palette (0..15 are the
-    16 ANSI colors), or a 24 bit RGB value. }
+  { Terminal color value: default terminal color, 256-color palette index, or
+    24-bit RGB color. Construct via `ColorDefault`, `ColorIndexed`, or `ColorRgb`. }
   TTextColor = record
-    Kind: TTextColorKind;
-    Index: Byte;
-    Rgb: TRgb;
+    Kind: TTextColorKind; // Discriminator indicating which color payload is active
+    Index: Byte;          // Palette index (`0..255`) when `Kind = ckIndexed`
+    Rgb: TRgb;            // RGB channels when `Kind = ckRgb`
   end;
 
-  TTextEffect = (teBold, teDim, teItalic, teUnderline, teBlink, teReverse, teStrike);
+  { SGR text decoration flags supported by terminal styles. }
+  TTextEffect = (
+    teBold,      // Bold or increased intensity (SGR 1)
+    teDim,       // Faint or decreased intensity (SGR 2)
+    teItalic,    // Italic text (SGR 3)
+    teUnderline, // Underlined text (SGR 4)
+    teBlink,     // Blinking text (SGR 5)
+    teReverse,   // Swapped foreground and background colors (SGR 7)
+    teStrike     // Strikethrough text (SGR 9)
+  );
+
+  { Set of `TTextEffect` attributes applied together in a `TStyle`. }
   TTextEffects = set of TTextEffect;
 
+  { Pure data description of foreground color, background color, and text effects. }
   TStyle = record
-    Foreground: TTextColor;
-    Background: TTextColor;
-    Effects: TTextEffects;
+    Foreground: TTextColor; // Text foreground color
+    Background: TTextColor; // Text background color
+    Effects: TTextEffects;  // Active text decoration effects
   end;
 
 const
-  { Indexes of the 16 ANSI colors. }
-  AnsiBlack = 0;
-  AnsiRed = 1;
-  AnsiGreen = 2;
-  AnsiYellow = 3;
-  AnsiBlue = 4;
-  AnsiMagenta = 5;
-  AnsiCyan = 6;
-  AnsiWhite = 7;
-  AnsiBrightBlack = 8;
-  AnsiBrightRed = 9;
-  AnsiBrightGreen = 10;
-  AnsiBrightYellow = 11;
-  AnsiBrightBlue = 12;
-  AnsiBrightMagenta = 13;
-  AnsiBrightCyan = 14;
-  AnsiBrightWhite = 15;
+  AnsiBlack = 0;          // Standard ANSI black (index 0)
+  AnsiRed = 1;            // Standard ANSI red (index 1)
+  AnsiGreen = 2;          // Standard ANSI green (index 2)
+  AnsiYellow = 3;         // Standard ANSI yellow (index 3)
+  AnsiBlue = 4;           // Standard ANSI blue (index 4)
+  AnsiMagenta = 5;        // Standard ANSI magenta (index 5)
+  AnsiCyan = 6;           // Standard ANSI cyan (index 6)
+  AnsiWhite = 7;          // Standard ANSI white (index 7)
+  AnsiBrightBlack = 8;    // Bright ANSI black / dark gray (index 8)
+  AnsiBrightRed = 9;      // Bright ANSI red (index 9)
+  AnsiBrightGreen = 10;   // Bright ANSI green (index 10)
+  AnsiBrightYellow = 11;  // Bright ANSI yellow (index 11)
+  AnsiBrightBlue = 12;    // Bright ANSI blue (index 12)
+  AnsiBrightMagenta = 13; // Bright ANSI magenta (index 13)
+  AnsiBrightCyan = 14;    // Bright ANSI cyan (index 14)
+  AnsiBrightWhite = 15;   // Bright ANSI white (index 15)
 
-  { SGR sequence that clears all styling. }
+  { SGR escape sequence that resets all active colors and text effects. }
   AnsiReset = #27'[0m';
 
 { ---- Colors --------------------------------------------------------------- }
 
+{ Returns the terminal default color (`ckDefault`). }
 function ColorDefault: TTextColor;
+
+{ Returns an indexed palette color (`ckIndexed`), clamping `Index` to `0..255`. }
 function ColorIndexed(Index: Integer): TTextColor;
+
+{ Returns a 24-bit RGB color (`ckRgb`), clamping each channel to `0..255`. }
 function ColorRgb(Red, Green, Blue: Integer): TTextColor;
+
+{ Returns `True` when `Left` and `Right` represent the exact same color value. }
 function ColorsEqual(const Left, Right: TTextColor): Boolean;
 
-{ Accepts 'default', '#RGB', '#RRGGBB', the names black, red, green, yellow,
-  blue, magenta, cyan, white, gray/grey, and 'bright-<name>'. }
+{ Parses a color string into `Color`. Returns `True` on success.
+
+  Accepted formats (case-insensitive, trimmed):
+  * `'default'`
+  * `'#RGB'` and `'#RRGGBB'` hex colors
+  * Standard names: `'black'`, `'red'`, `'green'`, `'yellow'`, `'blue'`, `'magenta'`, `'cyan'`, `'white'`
+  * `'gray'` / `'grey'` (maps to `AnsiBrightBlack`) and `'bright-<name>'` }
 function TryParseColor(const Value: string; out Color: TTextColor): Boolean;
 
-{ The conventional RGB value of a palette entry (16 ANSI, 6x6x6 cube, 24 grays). }
+{ Returns the conventional RGB value for a 256-color palette entry (`0..255` clamped):
+  `0..15` standard ANSI, `16..231` 6x6x6 color cube, and `232..255` grayscale ramp. }
 function PaletteColor(Index: Integer): TRgb;
 
-{ Closest palette entries by color distance. }
+{ Returns the closest entry in the 256-color palette (`16..255` cube/grayscale)
+  to `Rgb` by squared Euclidean RGB distance. }
 function NearestIndexed256(const Rgb: TRgb): Integer;
+
+{ Returns the closest entry in the 16-color ANSI palette (`0..15`) to `Rgb`
+  by squared Euclidean RGB distance. }
 function NearestIndexed16(const Rgb: TRgb): Integer;
 
-{ Reduces a color to what the profile can show. cpNone yields the default color. }
+{ Downgrades `Color` to the highest fidelity supported by `Profile`. `cpNone`
+  always yields `ColorDefault`. }
 function DowngradeColor(const Color: TTextColor; Profile: TColorProfile): TTextColor;
 
 { ---- Styles --------------------------------------------------------------- }
 
+{ Returns a style with default foreground, default background, and no effects. }
 function PlainStyle: TStyle;
+
+{ Constructs a `TStyle` from `Foreground`, `Background`, and optional `Effects`. }
 function MakeStyle(const Foreground, Background: TTextColor;
   Effects: TTextEffects = []): TStyle;
+
+{ Returns `True` when `Style` has default colors and no active effects. }
 function StyleIsPlain(const Style: TStyle): Boolean;
+
+{ Returns `True` when `Left` and `Right` have identical colors and effects. }
 function StylesEqual(const Left, Right: TStyle): Boolean;
 
-{ Colors of Over replace those of Base when they are not the default color;
-  effects are combined. }
+{ Combines `Base` and `Over`: non-default foreground/background colors in `Over`
+  replace those of `Base`, and `Effects` are united. }
 function MergeStyle(const Base, Over: TStyle): TStyle;
 
-{ Escape sequence that switches to Style, or '' when the style is plain or the
-  profile is cpNone. It does not reset first: emit AnsiReset between styles. }
+{ Returns the SGR escape sequence that activates `Style` for `Profile`, or `''`
+  when `Style` is plain or `Profile = cpNone`. Does not emit a leading reset;
+  emit `AnsiReset` between distinct styles. }
 function StyleToAnsi(const Style: TStyle; Profile: TColorProfile): string;
 
 implementation

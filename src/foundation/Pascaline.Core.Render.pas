@@ -19,51 +19,66 @@ uses
   Pascaline.Term, Pascaline.Core.Style, Pascaline.Core.Segment;
 
 type
+  { Target constraints and capabilities passed to `IRenderable.Render`. }
   TRenderOptions = record
-    Width: Integer;
-    Profile: TColorProfile;
-    Hyperlinks: Boolean;
-    { False: renderers must stay within ASCII (no box drawing characters). }
-    Unicode: Boolean;
+    Width: Integer;            // Available width in terminal cells (columns)
+    Profile: TColorProfile;    // Color depth used when turning styles into ANSI codes
+    Hyperlinks: Boolean;       // True to emit OSC 8 hyperlink sequences
+    Unicode: Boolean;          // False restricts renderers to plain ASCII glyphs (no box drawing)
   end;
 
-  { Narrowest width that avoids breaking a word, and the width that avoids any
-    wrapping. }
+  { Width requirements returned by `IRenderable.Measure`. }
   TMeasurement = record
-    Minimum: Integer;
-    Maximum: Integer;
+    Minimum: Integer; // Narrowest width in cells that avoids breaking a word
+    Maximum: Integer; // Preferred width in cells that avoids any line wrapping
   end;
 
+  { Common contract implemented by all drawable elements (text, tables, panels,
+    Markdown, progress bars, and help pages). }
   IRenderable = interface
-    { Measurement for the given maximum width; both values are at most MaxWidth. }
+    { Returns the `Minimum` and `Maximum` widths needed within `MaxWidth` cells;
+      both returned values are clamped to at most `MaxWidth`. }
     function Measure(MaxWidth: Integer): TMeasurement;
+    { Renders the element as styled segment lines constrained to `Options`. }
     function Render(const Options: TRenderOptions): TSegmentLines;
   end;
 
-  { Plain text in one style, wrapped to the available width. }
+  { `IRenderable` implementation for plain text wrapped in a single `TStyle`. }
   TTextRenderable = class(TInterfacedObject, IRenderable)
   private
     FValue: string;
     FStyle: TStyle;
   public
+    { Creates a text renderable displaying `Value` in `Style`. }
     constructor Create(const Value: string; const Style: TStyle);
+    { Measures the wrapped text width requirements, clamped to `MaxWidth`. }
     function Measure(MaxWidth: Integer): TMeasurement;
+    { Word-wraps `FValue` to `Options.Width` and applies `FStyle`. }
     function Render(const Options: TRenderOptions): TSegmentLines;
   end;
 
+{ Builds a `TRenderOptions` record with `Unicode = True`, clamping `Width < 1` to `1`. }
 function MakeRenderOptions(Width: Integer; Profile: TColorProfile;
   Hyperlinks: Boolean): TRenderOptions;
+
+{ Derives `TRenderOptions` directly from detected `Capabilities`. }
 function RenderOptionsFor(const Capabilities: TTermCapabilities): TRenderOptions;
 
+{ Constructs a `TMeasurement` from `Minimum` and `Maximum` cell widths. }
 function MakeMeasurement(Minimum, Maximum: Integer): TMeasurement;
 
-{ Measures plain text: Maximum is the widest line, Minimum the widest word. }
+{ Measures plain text without clamping: `Maximum` is the widest line and
+  `Minimum` is the widest whitespace-delimited word. }
 function MeasureText(const Value: string): TMeasurement;
 
+{ Creates an unstyled `IRenderable` containing `Value`. }
 function NewText(const Value: string): IRenderable;
+
+{ Creates an `IRenderable` displaying `Value` in `Style`. }
 function NewStyledText(const Value: string; const Style: TStyle): IRenderable;
 
-{ Renders to a string with escape codes according to Options. }
+{ Renders `Renderable` to a single string with ANSI escape codes according to
+  `Options`, joining lines with `LineEnding`. }
 function RenderToString(const Renderable: IRenderable; const Options: TRenderOptions): string;
 
 implementation

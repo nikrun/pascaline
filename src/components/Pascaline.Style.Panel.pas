@@ -18,19 +18,35 @@ uses
   Pascaline.Core.Style, Pascaline.Core.Segment, Pascaline.Core.Render, Pascaline.Style.Border;
 
 type
+  { Framed container around an `IRenderable` with configurable border, title,
+    horizontal padding, and width expansion. }
   IPanel = interface(IRenderable)
+    { Sets the box-drawing border kind and border color/effect style. }
     procedure SetBorder(Kind: TBorderKind; const Style: TStyle);
+    { Sets the style used for the panel title rendered in the top border. }
     procedure SetTitleStyle(const Style: TStyle);
-    { Spaces between the border and the content on the left and on the right. }
+    { Sets the number of space cells between the border and content on the left
+      and right edges (negative values are clamped to `0`). }
     procedure SetPadding(Horizontal: Integer);
+    { Controls whether the panel expands to `Options.Width` (`True`) or shrinks
+      to fit its content (`False`). }
     procedure SetExpand(Value: Boolean);
   end;
 
-{ A rounded panel with one space of padding and a bold title. A border of kind
-  bkNone draws no frame (and no title), only the padding. }
+{ Creates an `IPanel` wrapping `Content` with an optional `Title`.
+
+  **Defaults:** `bkRounded` border in `PlainStyle`, bold `Title`, horizontal
+  padding of `1`, and `Expand = False`. A `bkNone` border draws no frame or
+  title, keeping only the padding.
+
+  ```pascal
+  Panel := NewPanel(NewText('Ready'), 'Status');
+  Panel.SetBorder(bkRounded, ThemeStyle(Theme, trBorder));
+  ``` }
 function NewPanel(const Content: IRenderable; const Title: string): IPanel;
 
-{ A horizontal line over the full width, with an optional title on the left. }
+{ Creates an `IRenderable` horizontal rule spanning the full `Options.Width`,
+  with an optional left-aligned `Title`. }
 function NewRule(const Title: string; const Style: TStyle): IRenderable;
 
 implementation

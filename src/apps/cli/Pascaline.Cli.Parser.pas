@@ -22,13 +22,24 @@ interface
 uses
   Pascaline.Text, Pascaline.Cli.Command;
 
-{ The caller frees the result. }
+{ Parses `Args` against the command tree rooted at `Root`.
+
+  Parsing rules:
+  * Leading non-flag words resolve subcommands (or their aliases).
+  * Supports `--name`, `--name=value`, `--name value`, `-n`, `-n value`, `-nvalue`, and boolean short-flag clusters (`-abc`).
+  * `--` ends flag parsing; remaining tokens become positional arguments (or `PassThroughArgs` when `Command.PassThrough` is `True`).
+  * Persistent flags on ancestor commands are accepted on all subcommands.
+  * `--help` / `-h` sets `HelpRequested`; `--version` / `-V` sets `VersionRequested` when `Root.Version <> ''`.
+  * Validates required flags, integer values, and positional argument counts, attaching a `Suggestion` when a close match exists.
+
+  **Ownership:** The caller is responsible for freeing the returned `TParseResult`. }
 function ParseCommandLine(Root: TCommand; const Args: TTextLines): TParseResult;
 
-{ Number of single character edits between two strings. }
+{ Computes the Levenshtein single-character edit distance between `Left` and `Right`. }
 function EditDistance(const Left, Right: string): Integer;
 
-{ The candidate closest to Word (at most two edits away), or ''. }
+{ Returns the candidate from `Candidates` closest to `Word` (case-insensitive,
+  at most 2 edits away and strictly fewer edits than `Length(Word)`), or `''`. }
 function SuggestClosest(const Word: string; const Candidates: array of string): string;
 
 implementation

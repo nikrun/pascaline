@@ -17,35 +17,73 @@ uses
   Pascaline.Core.Render, Pascaline.Style.Theme, Pascaline.Console;
 
 type
+  { Width-adapting progress bar `IRenderable` that falls back from Unicode
+    blocks to ASCII `#`/`-` inside brackets when `Options.Unicode` is `False`. }
   IProgressBar = interface(IRenderable)
+    { Sets the current progress value (negative values are clamped to `0`). }
     procedure SetValue(Value: Int64);
+    { Sets the target total value (negative values are clamped to `0`). }
     procedure SetTotal(TotalValue: Int64);
+    { Sets the optional caption shown to the left of the bar. }
     procedure SetLabel(const Caption: string);
+    { Sets the preferred bar width in terminal cells (clamped to at least `6`). }
     procedure SetBarWidth(Columns: Integer);
+    { Shows or hides the trailing percentage indicator (e.g. ` 42%`). }
     procedure SetShowPercent(Visible: Boolean);
+    { Sets the `TTheme` used to style filled cells, empty track, and percentage. }
     procedure SetTheme(const AppTheme: TTheme);
+    { Returns the current progress value. }
     function GetValue: Int64;
+    { Returns the configured total value. }
     function GetTotal: Int64;
   end;
 
+  { Live-updating progress bar controller backed by a `TConsole`.
+
+    ```pascal
+    Progress := TProgress.Create(Console, 100, 'Downloading');
+    try
+      Progress.Start;
+      Progress.Update(50);
+      Progress.Complete('Downloaded');
+    finally
+      Progress.Free;
+    end;
+    ``` }
   TProgress = class
   private
     FConsole: TConsole;
     FBar: IProgressBar;
     FStarted: Boolean;
   public
+    { Creates a progress controller for `TotalValue` steps on `ConsoleOut` with
+      an optional `Caption`, inheriting `ConsoleOut.Theme`. Does not own `ConsoleOut`. }
     constructor Create(ConsoleOut: TConsole; TotalValue: Int64;
       const Caption: string = '');
 
+    { Enters live-region mode on `Console` and renders the initial bar frame. }
     procedure Start;
+    { Updates the bar to `CurrentValue` (and `NewCaption` if non-empty), starting
+      the live region if needed. Intermediate frames obey `Console.ShouldUpdateLive`,
+      while completion (`CurrentValue >= Total`) forces a final redraw. }
     procedure Update(CurrentValue: Int64; const NewCaption: string = '');
+    { Increments the current bar value by `Delta` and updates the live region. }
     procedure Advance(Delta: Int64 = 1; const NewCaption: string = '');
+    { Sets the bar value to `Total` and ends the live region with a success
+      status line (`FinalMessage`, or `'Done'` when empty). }
     procedure Complete(const FinalMessage: string = '');
+    { Ends the live region with a failure status line (`FinalMessage`, or
+      `'Failed'` when empty). }
     procedure Fail(const FinalMessage: string = '');
 
+    { Underlying `IProgressBar` renderable configured by this controller. }
     property Bar: IProgressBar read FBar;
   end;
 
+{ Creates a standalone `IProgressBar` for `TotalValue` steps and optional
+  `Caption`.
+
+  **Defaults:** `Value = 0`, `BarWidth = 28`, `ShowPercent = True`, `DefaultTheme`. }
 function NewProgressBar(TotalValue: Int64;
   const Caption: string = ''): IProgressBar;
 

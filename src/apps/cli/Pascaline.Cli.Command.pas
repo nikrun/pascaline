@@ -20,33 +20,54 @@ uses
   Classes, Contnrs, Pascaline.Text, Pascaline.Core.Render, Pascaline.Style.Theme;
 
 type
-  TFlagKind = (fkBool, fkString, fkInteger);
-  TStability = (stStable, stBeta, stExperimental);
+  { Value type accepted by a CLI flag. }
+  TFlagKind = (
+    fkBool,   // Boolean switch (`--flag`, `--flag=true|false`, or short cluster `-abc`)
+    fkString, // String-valued option (`--flag value` or `--flag=value`)
+    fkInteger // Integer-valued option validated as 32-bit signed integer
+  );
 
+  { Maturity badge shown next to a command in generated help output. }
+  TStability = (
+    stStable,      // Production-ready command (no badge shown)
+    stBeta,        // Beta command (shown with `(BETA)`)
+    stExperimental // Experimental command (shown with `(EXPERIMENTAL)`)
+  );
+
+  { Declarative specification of a CLI flag. Construct with `BoolFlag`,
+    `StringFlag`, or `IntegerFlag`. }
   TFlagSpec = record
-    Name: string;          // long name without dashes
-    Short: Char;           // #0 when there is no short form
-    Kind: TFlagKind;
-    Description: string;
-    ValueName: string;     // placeholder in help, for example 'file'
-    Default: string;
-    Required: Boolean;
-    Persistent: Boolean;   // also valid on all sub commands
-    Hidden: Boolean;
+    Name: string;        // Long flag name without leading dashes
+    Short: Char;         // Single-character short flag, or `#0` when none
+    Kind: TFlagKind;     // Value kind (`fkBool`, `fkString`, or `fkInteger`)
+    Description: string; // Help text shown beside the flag
+    ValueName: string;   // Placeholder name in help (e.g. `'file'`)
+    Default: string;     // Default string value when omitted
+    Required: Boolean;   // True when omitting the flag produces `peMissingFlag`
+    Persistent: Boolean; // True to inherit the flag across all subcommands
+    Hidden: Boolean;     // True to omit the flag from help and shell completions
   end;
+
+  { Array of `TFlagSpec` flag definitions. }
   TFlagSpecs = array of TFlagSpec;
 
+  { Declarative specification of a positional command-line argument. }
   TArgSpec = record
-    Name: string;
-    Description: string;
-    Required: Boolean;
-    Variadic: Boolean;
+    Name: string;        // Placeholder name shown in usage and help
+    Description: string; // Help description of the argument
+    Required: Boolean;   // True when omitting it produces `peMissingArgument`
+    Variadic: Boolean;   // True to accept zero/one or more trailing positional arguments
   end;
+
+  { Array of `TArgSpec` positional argument definitions. }
   TArgSpecs = array of TArgSpec;
 
-  { Where a program writes. Implement it to capture output in tests. }
+  { Output sink used by `TCliApp` and `TCommandContext` for stdout and stderr.
+    Implement this interface (or use `TBufferSink`) to capture output in tests. }
   ICliSink = interface
+    { Writes text to standard output. }
     procedure WriteOut(const Value: string);
+    { Writes text to standard error. }
     procedure WriteErr(const Value: string);
   end;
 
@@ -54,12 +75,32 @@ type
   TParseResult = class;
   TCommandContext = class;
 
-  { Returns the exit code of the command. }
+  { Command execution callback receiving parsed input and output helpers via
+    `Context`. Returns the process exit code (`0` for success). }
   TCommandHandler = function(Context: TCommandContext): Integer;
 
-  TParseError = (peNone, peUnknownCommand, peUnknownFlag, peMissingValue, peInvalidValue,
-    peMissingFlag, peMissingArgument, peTooManyArguments);
+  { Classification of a command-line parsing failure in `TParseResult.Error`. }
+  TParseError = (
+    peNone,            // Parsing succeeded without error
+    peUnknownCommand,  // Unrecognized subcommand name when a subcommand was expected
+    peUnknownFlag,     // Unrecognized `--flag` or `-f` option
+    peMissingValue,    // Value-taking flag reached end of arguments without a value
+    peInvalidValue,    // Value could not be converted to the flag's `TFlagKind`
+    peMissingFlag,     // Required flag was not supplied
+    peMissingArgument, // Required positional argument was not supplied
+    peTooManyArguments // More positional arguments were passed than `Arguments` allows
+  );
 
+  { Node in the declarative CLI command tree.
+
+    Help pages, shell completions, and command-line parsing are all derived from
+    this model. The root `TCommand` owns all added child commands.
+
+    ```pascal
+    Root := TCommand.Create('tool', 'Manage widgets');
+    Root.Version := '1.0.0';
+    Root.AddFlag(BoolFlag('verbose', 'v', 'Enable verbose output'));
+    ``` }
   TCommand = class
   private
     FName: string;
@@ -80,51 +121,81 @@ type
     function GetChild(Index: Integer): TCommand;
     function GetChildCount: Integer;
   public
+    { Creates a command named `Name` with one-line `Summary` (default stability: `stStable`). }
     constructor Create(const Name, Summary: string);
+    { Frees the command and all child subcommands added via `AddCommand`. }
     destructor Destroy; override;
 
-    { Takes ownership of Child and returns it. }
+    { Adds `Child` as a subcommand and returns `Child`.
+
+      **Ownership:** `Self` takes ownership of `Child`. }
     function AddCommand(Child: TCommand): TCommand;
+    { Registers `Flag` on this command. }
     procedure AddFlag(const Flag: TFlagSpec);
+    { Appends a positional argument specification (`Name`, `Description`,
+      `Required`, `Variadic`) to this command. }
     procedure AddArgument(const Name, Description: string; Required, Variadic: Boolean);
+    { Sets alternative command names accepted in place of `Name`. }
     procedure SetAliases(const Values: array of string);
 
+    { Finds a direct subcommand matching `Name` by primary `Name` or `Aliases`,
+      or `nil` when none matches. }
     function FindChild(const Name: string): TCommand;
+    { Returns `True` when `Candidate` matches `Name` or any entry in `Aliases`. }
     function HasName(const Candidate: string): Boolean;
-    { Own flags and persistent flags of the ancestors. }
+    { Searches this command's own flags and persistent ancestor flags for long
+      flag `Name`. Returns `True` and populates `Flag` if found. }
     function FindFlag(const Name: string; out Flag: TFlagSpec): Boolean;
+    { Searches this command's own flags and persistent ancestor flags for short
+      flag `Short`. Returns `True` and populates `Flag` if found. }
     function FindShortFlag(Short: Char; out Flag: TFlagSpec): Boolean;
+    { Returns a copy of the flags declared directly on this command. }
     function OwnFlags: TFlagSpecs;
+    { Returns persistent flags inherited from ancestors, excluding any flag
+      names overridden on this command. }
     function InheritedFlags: TFlagSpecs;
+    { Returns a copy of the positional argument specifications for this command. }
     function Arguments: TArgSpecs;
 
-    { Names from the root down, separated by spaces, for example 'nik sdk install'. }
+    { Full space-separated command path from the root down (e.g. `'nik sdk install'`). }
     function Path: string;
+    { Walks up `Parent` links and returns the root `TCommand` of the tree. }
     function Root: TCommand;
 
+    { Primary name of the command. }
     property Name: string read FName;
+    { Short one-line description shown in command listings. }
     property Summary: string read FSummary write FSummary;
-    { Markdown. }
+    { Long Markdown description shown at the top of the command's help page. }
     property Description: string read FDescription write FDescription;
-    { Markdown, typically a fenced code block. }
+    { Markdown examples section (typically fenced code blocks) shown in help. }
     property Examples: string read FExamples write FExamples;
-    { Title of the help section the command is listed under; '' for the default. }
+    { Title of the help section this command is grouped under (`''` for default `COMMANDS`). }
     property Group: string read FGroup write FGroup;
-    { Only used on the root command: enables --version. }
+    { Version string; when non-empty on the root command, enables `--version` / `-V`. }
     property Version: string read FVersion write FVersion;
+    { Maturity level shown in help listings (`stStable`, `stBeta`, `stExperimental`). }
     property Stability: TStability read FStability write FStability;
+    { When `True`, hides this command from help pages and shell completion scripts. }
     property Hidden: Boolean read FHidden write FHidden;
-    { True: everything after "--" is handed to the handler untouched (PassThroughArgs),
-      for commands that start another program. The arguments before "--" are checked as usual. }
+    { When `True`, arguments after `--` are passed untouched in `PassThroughArgs`
+      (useful for wrapper commands launching another executable), while arguments
+      before `--` are validated as usual. }
     property PassThrough: Boolean read FPassThrough write FPassThrough;
+    { Callback executed when this command is invoked; `nil` shows help instead. }
     property Handler: TCommandHandler read FHandler write FHandler;
+    { Parent command, or `nil` for the root command. }
     property Parent: TCommand read FParent;
+    { Alternative names accepted for this command. }
     property Aliases: TTextLines read FAliases;
+    { Number of direct subcommands. }
     property ChildCount: Integer read GetChildCount;
+    { 0-based indexed access to direct subcommands. }
     property Children[Index: Integer]: TCommand read GetChild;
   end;
 
-  { The result of parsing a command line. }
+  { Result produced by `ParseCommandLine`, holding the matched command, flag
+    values, positional arguments, and any parse error. }
   TParseResult = class
   private
     FValues: TStringList;
@@ -137,28 +208,46 @@ type
     FErrorMessage: string;
     FSuggestion: string;
   public
+    { Initializes an empty parse result with `Error = peNone`. }
     constructor Create;
+    { Frees internal flag storage. }
     destructor Destroy; override;
+    { Stores a parsed flag value under `Name`, replacing any previous value. }
     procedure SetValue(const Name, Value: string);
+    { Returns `True` when flag `Name` was explicitly supplied on the command line. }
     function IsSet(const Name: string): Boolean;
-    { Value of a flag, or its default when it was not given. }
+    { Returns the string value of flag `Name`, or its declared `Default` when
+      not explicitly supplied. }
     function GetString(const Name: string): string;
+    { Returns `True` when `GetString(Name)` equals `'true'` (case-insensitive). }
     function GetBool(const Name: string): Boolean;
+    { Returns `GetString(Name)` parsed as an `Integer`, or `0` on fallback. }
     function GetInteger(const Name: string): Integer;
+    { Records a parse failure with `Kind`, human-readable `Message`, and optional
+      `Suggestion`. }
     procedure Fail(Kind: TParseError; const Message, Suggestion: string);
 
+    { Resolved target `TCommand` (the deepest matched command, or nearest parent on error). }
     property Command: TCommand read FCommand write FCommand;
+    { Positional arguments matched before `--` (or all positional arguments when
+      `Command.PassThrough` is `False`). }
     property Args: TTextLines read FArgs write FArgs;
+    { Unparsed arguments appearing after `--` when `Command.PassThrough` is `True`. }
     property PassThroughArgs: TTextLines read FPassThroughArgs write FPassThroughArgs;
+    { `True` when `--help` or `-h` was requested. }
     property HelpRequested: Boolean read FHelpRequested write FHelpRequested;
+    { `True` when `--version` or `-V` was requested on a root with `Version <> ''`. }
     property VersionRequested: Boolean read FVersionRequested write FVersionRequested;
+    { Parse failure classification, or `peNone` on success. }
     property Error: TParseError read FError;
+    { Human-readable description of the parse error, or `''` when `Error = peNone`. }
     property ErrorMessage: string read FErrorMessage;
-    { A close match for a mistyped command or flag, or ''. }
+    { Closest matching command or flag name for a mistyped token, or `''`. }
     property Suggestion: string read FSuggestion;
   end;
 
-  { What a handler gets: its parsed input and the ways to produce output. }
+  { Execution context passed to a `TCommandHandler`, providing flag/argument
+    accessors and themed terminal output helpers. }
   TCommandContext = class
   private
     FParsed: TParseResult;
@@ -169,32 +258,52 @@ type
     function GetArgs: TTextLines;
     function GetPassThroughArgs: TTextLines;
   public
+    { Creates an execution context from `Parsed`, output `Sink`, `Theme`, and
+      rendering `Options`. Does not own `Parsed`. }
     constructor Create(const Parsed: TParseResult; const Sink: ICliSink; const Theme: TTheme;
       const Options: TRenderOptions);
+    { Returns `True` when flag `Name` was explicitly passed on the command line. }
     function FlagIsSet(const Name: string): Boolean;
+    { Returns the string value of flag `Name` (or its default). }
     function FlagString(const Name: string): string;
+    { Returns the boolean value of flag `Name` (or its default). }
     function FlagBool(const Name: string): Boolean;
+    { Returns the integer value of flag `Name` (or its default). }
     function FlagInteger(const Name: string): Integer;
 
-    { Renders something (a table, Markdown, a panel, ...) for the terminal, wrapped
-      to its width, followed by a line break. }
+    { Renders `Renderable` to `Options` width and writes it to stdout followed by
+      `LineEnding`. }
     procedure Emit(const Renderable: IRenderable);
-    { Reports an error on stderr as "error: <message>". The handler still has to
-      return a non-zero exit code. }
+    { Writes `'error: ' + Message` styled with `trError` to stderr followed by
+      `LineEnding`. The handler must still return a non-zero exit code. }
     procedure EmitError(const Message: string);
+    { Writes plain text `Value` followed by `LineEnding` to stdout. }
     procedure WriteLine(const Value: string);
+    { Writes plain text `Value` followed by `LineEnding` to stderr. }
     procedure WriteErrorLine(const Value: string);
 
+    { Active `TCommand` being executed. }
     property Command: TCommand read GetCommand;
+    { Positional arguments passed to the command. }
     property Args: TTextLines read GetArgs;
-    { Arguments after "--" of a command with PassThrough. }
+    { Arguments after `--` for a command with `PassThrough = True`. }
     property PassThroughArgs: TTextLines read GetPassThroughArgs;
+    { Theme configured on the `TCliApp`. }
     property Theme: TTheme read FTheme;
+    { Rendering options (`Width`, `Profile`, `Hyperlinks`, `Unicode`) for stdout. }
     property Options: TRenderOptions read FOptions;
   end;
 
+{ Creates a boolean `TFlagSpec` with long `Name`, optional `Short` char (`#0`
+  for none), and help `Description`. }
 function BoolFlag(const Name: string; Short: Char; const Description: string): TFlagSpec;
+
+{ Creates a string `TFlagSpec` with long `Name`, optional `Short` char,
+  placeholder `ValueName`, and help `Description`. }
 function StringFlag(const Name: string; Short: Char; const ValueName, Description: string): TFlagSpec;
+
+{ Creates an integer `TFlagSpec` with long `Name`, optional `Short` char,
+  placeholder `ValueName`, and help `Description`. }
 function IntegerFlag(const Name: string; Short: Char; const ValueName, Description: string): TFlagSpec;
 
 implementation

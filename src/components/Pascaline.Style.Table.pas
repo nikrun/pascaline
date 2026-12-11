@@ -21,21 +21,47 @@ uses
   Pascaline.Core.Style, Pascaline.Core.Segment, Pascaline.Core.Render, Pascaline.Style.Border;
 
 type
-  TColumnAlign = (caLeft, caRight, caCenter);
+  { Horizontal alignment of cell text inside a table column. }
+  TColumnAlign = (
+    caLeft,  // Left-aligned text padded on the right
+    caRight, // Right-aligned text padded on the left
+    caCenter // Centered text padded on both sides
+  );
 
+  { Width-adaptive table `IRenderable` with plain-text cells and optional
+    borders, headers, and row separators. }
   ITable = interface(IRenderable)
-    { Returns the index of the new column. }
+    { Appends a column with `Header` and `Align`, returning its 0-based index. }
     function AddColumn(const Header: string; Align: TColumnAlign): Integer;
-    { Missing cells are empty, surplus cells are ignored. }
+    { Appends a row of plain-text cells. Missing cells default to `''`;
+      surplus cells beyond the column count are ignored. }
     procedure AddRow(const Cells: array of string);
+    { Sets the `Style` for the 0-based `Column` index; out-of-range indexes are
+      ignored. }
     procedure SetColumnStyle(Column: Integer; const Style: TStyle);
+    { Sets the table border `Kind` and border `Style`. }
     procedure SetBorder(Kind: TBorderKind; const Style: TStyle);
+    { Sets the `Style` applied to the header row. }
     procedure SetHeaderStyle(const Style: TStyle);
+    { Shows or hides the column header row. }
     procedure SetShowHeader(Visible: Boolean);
+    { Enables or disables horizontal separator lines between data rows (only
+      drawn when a border is active). }
     procedure SetRowSeparators(Visible: Boolean);
   end;
 
-{ A table without border, with a visible header and plain styles. }
+{ Creates a new `ITable`.
+
+  **Defaults:** `bkNone` border (plain aligned columns), visible header when at
+  least one header is non-empty, `PlainStyle` cells/borders, and no row
+  separators.
+
+  ```pascal
+  Table := NewTable;
+  Table.AddColumn('Name', caLeft);
+  Table.AddColumn('Count', caRight);
+  Table.AddRow(['units', '20']);
+  ``` }
 function NewTable: ITable;
 
 implementation

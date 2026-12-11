@@ -27,6 +27,20 @@ interface
 uses
   Pascaline.Core.Render, Pascaline.Style.Theme;
 
+{ Parses a Markdown document `Source` into an `IRenderable` styled strictly
+  through `Theme`.
+
+  Supports:
+  * ATX headings (`#` .. `######`), paragraphs with soft/hard line breaks, and fenced code blocks
+  * Bullet, numbered, nested, tight/loose, and task lists
+  * Block quotes, thematic breaks, and pipe tables (plain-text cells)
+  * Inline formatting via `Pascaline.Markdown.Inline` (links emit OSC 8 sequences when `Options.Hyperlinks` is `True`, or `text (url)` otherwise)
+
+  Not supported: setext headings, indented code blocks, raw HTML, and reference-style links.
+
+  ```pascal
+  Console.Render(NewMarkdown('# Hello' + LineEnding + 'See **docs**.', DefaultTheme));
+  ``` }
 function NewMarkdown(const Source: string; const Theme: TTheme): IRenderable;
 
 implementation

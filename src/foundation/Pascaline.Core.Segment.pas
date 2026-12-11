@@ -20,42 +20,51 @@ uses
   Pascaline.Term, Pascaline.Core.Style;
 
 type
+  { Single styled piece of plain text with an optional OSC 8 hyperlink target. }
   TSegment = record
-    Text: string;
-    Style: TStyle;
-    Link: string;
+    Text: string;  // Plain UTF-8 text without ANSI escape sequences
+    Style: TStyle; // Visual style applied when rendering this text
+    Link: string;  // Target URL for OSC 8 terminal hyperlinks, or `''` when unlinked
   end;
 
+  { One visual terminal line composed of consecutive `TSegment` runs. }
   TSegmentLine = array of TSegment;
+
+  { Multi-line sequence of rendered `TSegmentLine` rows. }
   TSegmentLines = array of TSegmentLine;
 
+{ Creates a `TSegment` from plain `Value`, `Style`, and an optional hyperlink
+  `Link` target. }
 function MakeSegment(const Value: string; const Style: TStyle;
   const Link: string = ''): TSegment;
 
-{ Number of terminal cells of the whole line. }
+{ Returns the total visible display width of `Line` in terminal cells. }
 function SegmentLineWidth(const Line: TSegmentLine): Integer;
 
-{ Appends a segment to a line. }
+{ Appends `Segment` to the end of `Line`. }
 procedure AddSegment(var Line: TSegmentLine; const Segment: TSegment);
 
-{ Appends plain spaces so that the line is at least Width cells wide. }
+{ Appends a plain-style space segment so `Line` reaches at least `Width` terminal
+  cells. Does nothing if `Line` is already at least `Width` cells wide. }
 procedure PadSegmentLine(var Line: TSegmentLine; Width: Integer);
 
-{ Renders one line. Neighbouring segments with the same style share one escape
-  sequence. Styling is dropped for cpNone, links are dropped unless Hyperlinks
-  is set. Control characters in link targets are removed. }
+{ Renders `Line` into a single terminal string with ANSI escape codes.
+
+  * Adjacent segments with identical SGR codes share one escape sequence.
+  * Styling is omitted when `Profile = cpNone`.
+  * OSC 8 hyperlinks are emitted only when `Hyperlinks` is `True` and `Profile <> cpNone`, with control characters stripped from targets. }
 function RenderSegmentLine(const Line: TSegmentLine; Profile: TColorProfile;
   Hyperlinks: Boolean): string;
 
-{ Renders lines separated by LineEnding. }
+{ Renders `Lines` joined by `LineEnding` using `RenderSegmentLine`. }
 function RenderSegmentLines(const Lines: TSegmentLines; Profile: TColorProfile;
   Hyperlinks: Boolean): string;
 
-{ Word-wraps a styled line to Width cells. Words may span segments (a styled
-  part of a word keeps its style); spaces at a break are dropped, words wider
-  than Width are broken by cell, and a line feed in the text starts a new line.
-  Every output line keeps the styles and links of its segments, so lines render
-  correctly on their own. }
+{ Word-wraps `Line` to at most `Width` terminal cells per output line.
+
+  * Words spanning multiple segments preserve each part's style and link.
+  * Spaces at wrap breaks are dropped; words wider than `Width` are split by cell.
+  * Embedded `#10` line feeds start a new line, and every returned line is self-contained. }
 function WrapSegments(const Line: TSegmentLine; Width: Integer): TSegmentLines;
 
 implementation

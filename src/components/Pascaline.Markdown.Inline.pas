@@ -20,20 +20,31 @@ unit Pascaline.Markdown.Inline;
 interface
 
 type
+  { Single parsed run of inline Markdown text with formatting flags and an
+    optional link target. }
   TInlineRun = record
-    Text: string;
-    Strong: Boolean;
-    Emphasis: Boolean;
-    Strike: Boolean;
-    Code: Boolean;
-    Link: string;      // '' when the run is not a link
+    Text: string;      // Unescaped plain text of the run
+    Strong: Boolean;   // True when inside `**...**` or `__...__`
+    Emphasis: Boolean; // True when inside `*...*` or `_..._`
+    Strike: Boolean;   // True when inside `~~...~~`
+    Code: Boolean;     // True when inside a backtick code span
+    Link: string;      // Target URL for links, images, and autolinks, or `''` when unlinked
   end;
 
+  { Sequence of `TInlineRun` items produced by `ParseInline`. }
   TInlineRuns = array of TInlineRun;
 
+{ Parses inline Markdown `Source` into a flat array of `TInlineRun` values.
+
+  Supports:
+  * `**strong**` / `__strong__`, `*emphasis*` / `_emphasis_`, `***both***`, and `~~strikethrough~~`
+  * `` `code spans` `` (including multi-backtick spans)
+  * `[text](url)`, `![alt](url)` (rendered as linked description), `<autolinks>`, and bare `http(s)` URLs
+  * Backslash escapes (`\*`, `` \` ``, etc.); unmatched delimiters remain literal text }
 function ParseInline(const Source: string): TInlineRuns;
 
-{ The text of all runs without any markup. }
+{ Concatenates the plain `Text` of all `Runs`, stripping all formatting flags
+  and link targets. }
 function InlineToPlain(const Runs: TInlineRuns): string;
 
 implementation

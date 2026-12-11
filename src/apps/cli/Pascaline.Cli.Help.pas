@@ -18,9 +18,13 @@ interface
 uses
   Pascaline.Core.Render, Pascaline.Style.Theme, Pascaline.Cli.Command;
 
+{ Builds an `IRenderable` help page for `Command` styled using `Theme`,
+  containing its description and sections (`USAGE`, `COMMANDS` or custom command
+  groups, `ARGUMENTS`, `FLAGS`, `GLOBAL FLAGS`, and `EXAMPLES`). }
 function NewHelp(const Command: TCommand; const Theme: TTheme): IRenderable;
 
-{ The usage line of a command, for example 'nik sdk install <version> [--flags]'. }
+{ Formats the usage synopsis line for `Command` (for example
+  `'nik sdk install <version> [--flags]'`). }
 function UsageLine(const Command: TCommand): string;
 
 implementation

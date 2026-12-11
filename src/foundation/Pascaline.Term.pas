@@ -16,48 +16,100 @@ unit Pascaline.Term;
 interface
 
 type
-  TTermStream = (tsStdIn, tsStdOut, tsStdErr);
+  { Standard I/O stream targeted by capability detection and terminal queries. }
+  TTermStream = (
+    tsStdIn,  // Standard input stream
+    tsStdOut, // Standard output stream
+    tsStdErr  // Standard error stream
+  );
 
-  { Color depth, ordered from least to most capable. }
-  TColorProfile = (cpNone, cpAnsi16, cpAnsi256, cpTrueColor);
+  { Color depth supported by a stream, ordered from least to most capable. }
+  TColorProfile = (
+    cpNone,      // No color or styling escape sequences
+    cpAnsi16,    // Standard 16 ANSI colors (SGR 30..37, 90..97)
+    cpAnsi256,   // Extended 256-color palette (SGR 38;5;n)
+    cpTrueColor  // 24-bit RGB colors (SGR 38;2;r;g;b)
+  );
 
-  { Reads an environment variable; returns '' when it is not set. }
+  { Environment variable lookup callback; returns `''` when `Name` is not set. }
   TEnvLookup = function(const Name: string): string;
 
+  { Detected terminal capabilities and dimensions for a single stream. }
   TTermCapabilities = record
-    Stream: TTermStream;
-    IsTerminal: Boolean;
-    ColorProfile: TColorProfile;
-    Width: Integer;
-    Height: Integer;
-    Hyperlinks: Boolean;
-    Unicode: Boolean;
+    Stream: TTermStream;         // Standard stream these capabilities apply to
+    IsTerminal: Boolean;         // True when the stream is attached to an interactive TTY/console
+    ColorProfile: TColorProfile; // Highest color depth the stream can render
+    Width: Integer;              // Terminal width in character cells (columns)
+    Height: Integer;             // Terminal height in rows (lines)
+    Hyperlinks: Boolean;         // True when OSC 8 hyperlinks are supported
+    Unicode: Boolean;            // True when UTF-8 box drawing and Unicode glyphs are supported
   end;
 
 const
+  { Fallback terminal width in columns when the size cannot be queried. }
   DefaultTermWidth = 80;
+  { Fallback terminal height in rows when the size cannot be queried. }
   DefaultTermHeight = 24;
 
-{ Lookup backed by the real process environment. }
+{ Environment variable lookup backed by the real process environment. }
 function SystemEnvLookup(const Name: string): string;
 
-{ Pure detection rules (no I/O besides Lookup). }
+{ ---- Pure detection rules ------------------------------------------------- }
+
+{ Determines the color profile without performing I/O, using `Lookup` to inspect
+  environment variables.
+
+  Precedence:
+  * Non-empty `NO_COLOR` disables all color (`cpNone`).
+  * `FORCE_COLOR=0` or `false` disables color; `1`/`2`/`3` select `cpAnsi16`, `cpAnsi256`, or `cpTrueColor`.
+  * `FORCE_COLOR` (other non-empty values) or truthy `CLICOLOR_FORCE` forces detection even when `IsTty` is `False`.
+  * Non-TTY streams and `CLICOLOR=0` or `TERM=dumb` (unless forced) yield `cpNone`.
+  * `COLORTERM`, `WT_SESSION`, `TERM_PROGRAM`, `TERM`, and `VtAvailable` select `cpTrueColor`, `cpAnsi256`, or `cpAnsi16`. }
 function DetectColorProfile(IsTty, VtAvailable: Boolean; Lookup: TEnvLookup): TColorProfile;
+
+{ Determines whether OSC 8 terminal hyperlinks should be emitted.
+
+  Checks `FORCE_HYPERLINK` first; otherwise requires `IsTty` and a color profile
+  above `cpNone`, then matches `WT_SESSION`, known `TERM_PROGRAM` terminals, or
+  `VTE_VERSION >= 5000`. }
 function DetectHyperlinks(IsTty: Boolean; Profile: TColorProfile; Lookup: TEnvLookup): Boolean;
+
+{ Determines whether UTF-8 / Unicode output is expected from `WT_SESSION` or
+  `LC_ALL`, `LC_CTYPE`, and `LANG` environment variables. }
 function DetectUnicode(Lookup: TEnvLookup): Boolean;
 
-{ Operating system queries. }
+{ ---- Operating system queries --------------------------------------------- }
+
+{ Returns `True` when `Stream` refers to an interactive console or TTY. }
 function IsTerminal(Stream: TTermStream): Boolean;
+
+{ Queries the current terminal dimensions in character cells for `Stream`.
+  Returns `False` and sets `Width` and `Height` to `0` when unavailable. }
 function QueryTerminalSize(Stream: TTermStream; out Width, Height: Integer): Boolean;
 
-{ Windows: switches the console to UTF-8 and enables ANSI processing for the
-  stream. Other platforms: no-op returning True. }
+{ Enables ANSI virtual terminal processing (or input on `tsStdIn`) on Windows
+  consoles. Returns `True` unconditionally on non-Windows platforms. }
 function EnableVirtualTerminal(Stream: TTermStream): Boolean;
+
+{ Switches Windows console input/output and RTL `Output`/`StdErr` text files to
+  UTF-8 (`CP_UTF8`). No-op on non-Windows platforms. }
 procedure EnableUtf8Output;
 
-{ Full detection for one stream. On Windows this enables ANSI processing when
-  the stream is a console. Lookup = nil uses the process environment. }
+{ Detects all terminal capabilities for `Stream`. On Windows consoles, also
+  enables virtual terminal processing. Uses `SystemEnvLookup` when `Lookup` is `nil`,
+  and falls back to `COLUMNS`, `LINES`, `DefaultTermWidth`, and `DefaultTermHeight`
+  when the size cannot be queried.
+
+  ```pascal
+  EnableUtf8Output;
+  Caps := DetectCapabilities(tsStdOut);
+  if Caps.ColorProfile >= cpAnsi256 then
+    WriteLn('Rich color supported');
+  ``` }
 function DetectCapabilities(Stream: TTermStream; Lookup: TEnvLookup = nil): TTermCapabilities;
+
+{ Returns the stable lowercase name of `Profile`: `'none'`, `'ansi16'`, `'ansi256'`,
+  `'truecolor'`, or `'unknown'`. }
 function ColorProfileName(Profile: TColorProfile): string;
 
 implementation

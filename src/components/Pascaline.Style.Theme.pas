@@ -19,39 +19,49 @@ uses
   Pascaline.Core.Style;
 
 type
+  { Semantic UI style role mapped to concrete styling by a `TTheme`. }
   TThemeRole = (
-    trPrimary,   // main emphasis, for example command names
-    trAccent,    // secondary emphasis
-    trSuccess,
-    trWarning,
-    trError,
-    trMuted,     // secondary text such as hints and borders
-    trCode,      // inline code and literals
-    trHeading,
-    trLink,
-    trStrong,        // bold text
-    trEmphasis,      // italic text
-    trStrikethrough,
-    trQuote,         // block quote marker
-    trBorder,        // frames, rules, table borders
-    trListMarker     // bullets and numbers
+    trPrimary,       // Main emphasis, such as command names and primary bars
+    trAccent,        // Secondary emphasis, such as percentages and highlights
+    trSuccess,       // Positive completion status and success indicators
+    trWarning,       // Non-fatal caution or beta/experimental notices
+    trError,         // Error messages and failure indicators
+    trMuted,         // Secondary text such as hints, brackets, and metadata
+    trCode,          // Inline code spans and literal values
+    trHeading,       // Section headings and Markdown titles
+    trLink,          // Hyperlinks and URLs
+    trStrong,        // Strong/bold inline emphasis
+    trEmphasis,      // Italic inline emphasis
+    trStrikethrough, // Struck-through text
+    trQuote,         // Block quote bars and quoted text
+    trBorder,        // Panel frames, rules, and table borders
+    trListMarker     // Bullet and numbered list markers
   );
 
+  { Mapping from every `TThemeRole` to its `TStyle`. }
   TTheme = record
-    Styles: array[TThemeRole] of TStyle;
+    Styles: array[TThemeRole] of TStyle; // Style assigned to each semantic role
   end;
 
-{ 16 ANSI colors only; adapts to the terminal's color scheme. }
+{ Returns the default theme using only the 16 standard ANSI colors so text
+  adapts automatically to both light and dark terminal color schemes. }
 function DefaultTheme: TTheme;
 
-{ Every role is the plain style. }
+{ Returns a theme where every `TThemeRole` is mapped to `PlainStyle`. }
 function PlainTheme: TTheme;
 
+{ Looks up the `TStyle` configured for `Role` in `Theme`. }
 function ThemeStyle(const Theme: TTheme; Role: TThemeRole): TStyle;
+
+{ Overrides the `TStyle` for `Role` in `Theme`. }
 procedure SetThemeStyle(var Theme: TTheme; Role: TThemeRole; const Style: TStyle);
 
-{ Stable lowercase name of a role ('primary', 'error', ...), for markup and config. }
+{ Returns the stable lowercase identifier of `Role` (for example `'primary'`,
+  `'error'`, or `'list-marker'`) for markup and configuration. }
 function ThemeRoleName(Role: TThemeRole): string;
+
+{ Parses a role name (case-insensitive, trimmed) into `Role`. Returns `False`
+  and sets `Role` to `trPrimary` when `Name` is not recognized. }
 function TryParseThemeRole(const Name: string; out Role: TThemeRole): Boolean;
 
 implementation

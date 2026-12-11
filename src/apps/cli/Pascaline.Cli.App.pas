@@ -22,34 +22,52 @@ uses
   SysUtils, Pascaline.Text, Pascaline.Core.Render, Pascaline.Style.Theme, Pascaline.Cli.Command;
 
 const
-  ExitOk = 0;
-  ExitFailure = 1;
-  ExitUsage = 2;
+  ExitOk = 0;      // Process exit code for successful execution
+  ExitFailure = 1; // Process exit code for runtime/handler errors
+  ExitUsage = 2;   // Process exit code for command-line usage errors
 
 type
-  { Collects output in strings; for tests. }
+  { In-memory `ICliSink` that captures stdout and stderr strings for testing. }
   TBufferSink = class(TInterfacedObject, ICliSink)
   private
     FOutput: string;
     FErrors: string;
   public
+    { Appends `Value` to `Output`. }
     procedure WriteOut(const Value: string);
+    { Appends `Value` to `Errors`. }
     procedure WriteErr(const Value: string);
+    { Accumulated standard output written through `WriteOut`. }
     property Output: string read FOutput;
+    { Accumulated standard error output written through `WriteErr`. }
     property Errors: string read FErrors;
   end;
 
-  { Decides what an exception in a handler means: report it (through Context) and
-    return the exit code. Without one, the message is shown as "error: <message>"
-    and the exit code is ExitFailure. }
+  { Hook called when a command handler raises an `Exception`. Should report
+    `Error` through `Context` and return the desired exit code. When unassigned,
+    `TCliApp` prints `error: <message>` and returns `ExitFailure`. }
   TExceptionHandler = function(Context: TCommandContext; Error: Exception): Integer;
 
-  { Decides how a usage mistake (unknown command or flag, missing argument, ...) is
-    reported and returns the exit code. Parsed.Error, ErrorMessage and Suggestion
-    describe the mistake. Without one, it is shown as an error with a hint and the
-    exit code is ExitUsage. }
+  { Hook called when command-line parsing fails (`Parsed.Error <> peNone`).
+    Should report the error to `Sink` using `Options` and return the exit code.
+    When unassigned, `TCliApp` prints the error, suggestion, and help hint and
+    returns `ExitUsage`. }
   TUsageErrorHandler = function(Parsed: TParseResult; const Options: TRenderOptions; const Sink: ICliSink): Integer;
 
+  { Top-level CLI application runner wrapping a `TCommand` tree.
+
+    Automatically adds built-in `help` and `completion` subcommands (unless
+    already defined), handles `--help` / `-h` and `--version` / `-V`, formats
+    usage errors with suggestions, and dispatches command handlers.
+
+    ```pascal
+    App := TCliApp.Create(Root, DefaultTheme);
+    try
+      ExitCode := App.Run;
+    finally
+      App.Free;
+    end;
+    ``` }
   TCliApp = class
   private
     FRoot: TCommand;
@@ -58,19 +76,37 @@ type
     FOnUsageError: TUsageErrorHandler;
     procedure ReportUsageError(const Command: TCommand; const Message, Suggestion: string; const Options: TRenderOptions; const Sink: ICliSink);
   public
-    { Takes ownership of Root and adds the built in commands and flags to it. }
+    { Creates the application for `Root` and `Theme`, adding built-in `help`
+      and `completion` commands if they are not already present.
+
+      **Ownership:** Takes ownership of `Root` and frees it on `Destroy`. }
     constructor Create(Root: TCommand; const Theme: TTheme);
+    { Frees the `Root` command tree. }
     destructor Destroy; override;
 
+    { Parses `Args` and executes the matched command writing through `Sink`
+      with `Options`.
+
+      Execution flow:
+      * On parse error: invokes `OnUsageError` or prints error + suggestion + help hint (`ExitUsage`).
+      * On `--version` / `-V`: prints `<root> <version>` (`ExitOk`).
+      * On `--help` / `-h` or missing `Handler`: prints generated help (`ExitOk`).
+      * Otherwise calls `Handler(Context)`, catching exceptions via `OnException` or `Context.EmitError` (`ExitFailure`). }
     function Execute(const Args: TTextLines; const Options: TRenderOptions;
       const Sink: ICliSink): Integer;
 
-    { Runs with the process arguments on the console. Returns the exit code. }
+    { Enables UTF-8 output, detects `tsStdOut` terminal capabilities, reads
+      process arguments (`ParamStr`), and runs `Execute` against the console.
+      Returns the resulting exit code. }
     function Run: Integer;
 
+    { Root `TCommand` owned by this application. }
     property Root: TCommand read FRoot;
+    { Semantic `TTheme` used for help pages and error output. }
     property Theme: TTheme read FTheme;
+    { Optional custom handler for exceptions raised inside command handlers. }
     property OnException: TExceptionHandler read FOnException write FOnException;
+    { Optional custom handler for command-line parse and usage errors. }
     property OnUsageError: TUsageErrorHandler read FOnUsageError write FOnUsageError;
   end;
 

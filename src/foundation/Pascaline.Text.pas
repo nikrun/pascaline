@@ -22,55 +22,76 @@ unit Pascaline.Text;
 interface
 
 type
+  { Dynamic array of UTF-8 text lines. }
   TTextLines = array of string;
 
 const
-  { U+2026 HORIZONTAL ELLIPSIS in UTF-8. }
+  { `U+2026` HORIZONTAL ELLIPSIS in UTF-8, used as the default truncation marker. }
   DefaultEllipsis = #$E2#$80#$A6;
 
 { ---- UTF-8 ---------------------------------------------------------------- }
 
-{ Appends the UTF-8 encoding of a code point. Invalid values yield U+FFFD. }
+{ Returns the UTF-8 byte sequence for `CodePoint`. Invalid or surrogate values
+  yield the replacement character `U+FFFD`. }
 function EncodeUtf8(CodePoint: Cardinal): string;
 
-{ Decodes the code point at Index and advances Index past it. Invalid, overlong
-  or truncated sequences yield U+FFFD and advance by one byte. }
+{ Decodes the UTF-8 code point starting at 1-based `Index` and advances `Index`
+  past it. Invalid, overlong, or truncated byte sequences yield `U+FFFD` and
+  advance `Index` by one byte. }
 function DecodeUtf8(const Value: string; var Index: Integer): Cardinal;
 
 { ---- Width ---------------------------------------------------------------- }
 
-{ Width of one code point in terminal cells: 0, 1 or 2. This is the context-free
-  width; TextWidth additionally applies the grapheme rules. }
+{ Context-free display width of `CodePoint` in terminal cells: `0`, `1`, or `2`.
+  `TextWidth` additionally applies grapheme cluster rules such as ZWJ sequences,
+  skin tone modifiers, regional indicator pairs, and `U+FE0F`. }
 function CodePointWidth(CodePoint: Cardinal): Integer;
 
-{ Length of the ANSI escape sequence starting at Index, or 0 when there is none.
-  Recognizes CSI (colors, cursor), OSC (hyperlinks, titles), DCS/APC/PM/SOS and
-  two-byte escapes. }
+{ Returns the byte length of the ANSI escape sequence starting at 1-based `Index`,
+  or `0` when no escape sequence begins there.
+
+  Recognizes:
+  * CSI sequences (`ESC [` ...) such as colors and cursor movement
+  * OSC sequences (`ESC ]` ...) such as OSC 8 hyperlinks and window titles
+  * DCS, APC, PM, and SOS control strings (`ESC P`, `ESC _`, `ESC ^`, `ESC X`)
+  * Two-byte escape sequences (`ESC` followed by a single byte) }
 function ScanAnsi(const Value: string; Index: Integer): Integer;
 
+{ Removes all ANSI escape sequences recognized by `ScanAnsi` from `Value`,
+  returning the plain visible text. }
 function StripAnsi(const Value: string): string;
 
-{ Visible width in terminal cells. Escape sequences count 0. Control characters
-  (including tab and line feed) count 0: expand tabs and split lines first. }
+{ Returns the visible display width of `Value` in terminal cells. ANSI escape
+  sequences and control characters (including tab and line feed) count `0`:
+  expand tabs and split lines before measuring. Applies Unicode Character Database
+  widths plus common terminal grapheme rules (ZWJ, skin tones, flags, `U+FE0F`). }
 function TextWidth(const Value: string): Integer;
 
 { ---- Shaping -------------------------------------------------------------- }
 
-{ Pad with spaces to Width cells. Text that is already wider is returned as is. }
+{ Pads `Value` on the right with spaces to `Width` visible cells. Text already
+  at least `Width` cells wide is returned unchanged. }
 function AlignLeft(const Value: string; Width: Integer): string;
+
+{ Pads `Value` on the left with spaces to `Width` visible cells. Text already
+  at least `Width` cells wide is returned unchanged. }
 function AlignRight(const Value: string; Width: Integer): string;
+
+{ Centers `Value` within `Width` visible cells by padding both sides with spaces.
+  Text already at least `Width` cells wide is returned unchanged. }
 function AlignCenter(const Value: string; Width: Integer): string;
 
-{ Shortens Value to at most MaxWidth cells and appends Ellipsis. Escape
-  sequences are kept, so styles opened before the cut are still closed. }
+{ Shortens `Value` to at most `MaxWidth` visible cells and appends `Ellipsis`.
+  Trailing ANSI escape sequences are preserved so styles opened before the cut
+  still close cleanly. }
 function TruncateText(const Value: string; MaxWidth: Integer;
   const Ellipsis: string = DefaultEllipsis): string;
 
-{ Breaks Value into lines of at most Width cells at spaces; words longer than
-  Width are broken by cell. Existing line feeds are kept. Leading spaces of a
-  paragraph are kept, spaces at a break are dropped. Colors and hyperlinks that
-  are active at a break are closed at the end of the line and reopened on the
-  next one, so every line renders correctly on its own. }
+{ Breaks `Value` into lines of at most `Width` visible cells.
+
+  * Breaks at spaces; words wider than `Width` are broken by cell.
+  * Existing `#10` line feeds and leading paragraph indentation are preserved; spaces at wrap breaks are dropped.
+  * Active ANSI styles and OSC 8 hyperlinks are closed at the end of a wrapped line and reopened on the next line so each line renders independently. }
 function WordWrap(const Value: string; Width: Integer): TTextLines;
 
 implementation

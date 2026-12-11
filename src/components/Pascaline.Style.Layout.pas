@@ -18,19 +18,25 @@ uses
   Pascaline.Core.Segment, Pascaline.Core.Render;
 
 type
+  { Vertical container that renders child `IRenderable` items one below another
+    with a configurable blank-line gap between non-empty items. }
   IStack = interface(IRenderable)
-    { Items that render no lines are skipped and get no gap. }
+    { Appends `Item` to the stack. Items that render zero lines are skipped
+      without inserting a gap. }
     procedure Add(const Item: IRenderable);
   end;
 
-{ Gap is the number of empty lines between two items. }
+{ Creates an empty `IStack` with `Gap` blank lines between non-empty items
+  (negative values are clamped to `0`). }
 function NewStack(Gap: Integer): IStack;
 
-{ Renders Content to the width left by the prefix and puts FirstPrefix before
-  its first line and RestPrefix before every further line. The prefixes are
-  padded to the same width. }
+{ Renders `Content` within the width remaining after the wider of `FirstPrefix`
+  and `RestPrefix`, prepending `FirstPrefix` to the first line and `RestPrefix`
+  to every subsequent line. Both prefixes are padded to the same cell width. }
 function RenderWithPrefix(const Content: IRenderable; const FirstPrefix, RestPrefix: TSegmentLine; const Options: TRenderOptions): TSegmentLines;
 
+{ Wraps `Content` in an `IRenderable` that delegates rendering to
+  `RenderWithPrefix` using `FirstPrefix` and `RestPrefix`. }
 function NewPrefixed(const Content: IRenderable; const FirstPrefix, RestPrefix: TSegmentLine): IRenderable;
 
 implementation

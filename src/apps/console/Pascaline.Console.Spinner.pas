@@ -17,8 +17,25 @@ uses
   Pascaline.Core.Render, Pascaline.Console;
 
 type
-  TSpinnerKind = (skBraille, skDots, skLine);
+  { Animation glyph set used by `TSpinner`. }
+  TSpinnerKind = (
+    skBraille, // 10-frame Unicode Braille dot spinner
+    skDots,    // 8-frame Unicode Braille ring spinner
+    skLine     // 4-frame ASCII line spinner (`|`, `/`, `-`, `\`)
+  );
 
+  { Animated inline status spinner backed by a `TConsole` live region.
+
+    ```pascal
+    Spinner := TSpinner.Create(Console, 'Resolving packages...');
+    try
+      Spinner.Start;
+      // ... work loop calling Spinner.Tick ...
+      Spinner.Succeed('Packages resolved');
+    finally
+      Spinner.Free;
+    end;
+    ``` }
   TSpinner = class
   private
     FConsole: TConsole;
@@ -27,21 +44,39 @@ type
     FFrame: Integer;
     FStarted: Boolean;
   public
+    { Creates a spinner writing to `ConsoleOut` with initial `LabelText` and
+      animation `Kind`. Does not take ownership of `ConsoleOut`. }
     constructor Create(ConsoleOut: TConsole; const LabelText: string;
       Kind: TSpinnerKind = skBraille);
 
+    { Resets the frame counter to `0`, starts the live region, and renders the
+      initial frame. Updates `Message` when `NewMessage` is non-empty. }
     procedure Start(const NewMessage: string = '');
+    { Advances the animation by one frame when `Console.ShouldUpdateLive`
+      allows it, or starts the spinner if `Start` has not been called yet.
+      Updates `Message` when `NewMessage` is non-empty. }
     procedure Tick(const NewMessage: string = '');
+    { Ends the live region with a success status line (`EndLiveStatus(True, ...)`),
+      using `FinalMessage` or the current `Message` when `FinalMessage = ''`. }
     procedure Succeed(const FinalMessage: string = '');
+    { Ends the live region with a failure status line (`EndLiveStatus(False, ...)`),
+      using `FinalMessage` or the current `Message` when `FinalMessage = ''`. }
     procedure Fail(const FinalMessage: string = '');
+    { Ends the live region via `EndLive(FinalMessage)` without adding a status icon. }
     procedure Stop(const FinalMessage: string = '');
+    { Builds the `IRenderable` for the current spinner frame and `Message`. }
     function RenderFrame: IRenderable;
 
+    { Status text displayed next to the spinner glyph. }
     property Message: string read FMessage write FMessage;
+    { Glyph set used when `Console.Options.Unicode` is `True`. }
     property Kind: TSpinnerKind read FKind write FKind;
+    { Current 0-based frame counter incremented by `Tick`. }
     property FrameIndex: Integer read FFrame;
   end;
 
+{ Returns the spinner glyph string for `Kind` at `FrameIndex` (negative values
+  use `Abs(FrameIndex)`). Falls back to `skLine` when `Unicode` is `False`. }
 function SpinnerFrame(Kind: TSpinnerKind; FrameIndex: Integer;
   Unicode: Boolean): string;
 

@@ -17,12 +17,26 @@ uses
   Pascaline.Cli.Command;
 
 type
-  TShell = (shBash, shZsh, shFish, shPowerShell);
+  { Target shell supported by static completion script generation. }
+  TShell = (
+    shBash,      // GNU Bash completion script
+    shZsh,       // Zsh `compdef` completion script
+    shFish,      // Fish `complete` commands
+    shPowerShell // PowerShell `Register-ArgumentCompleter` script
+  );
 
+{ Returns the canonical lowercase shell name for `Shell` (`'bash'`, `'zsh'`,
+  `'fish'`, or `'powershell'`). }
 function ShellName(Shell: TShell): string;
+
+{ Parses a shell name (case-insensitive, trimmed; also accepts `'pwsh'` for
+  `shPowerShell`) into `Shell`. Returns `False` and sets `Shell` to `shBash`
+  when `Name` is not recognized. }
 function TryParseShell(const Name: string; out Shell: TShell): Boolean;
 
-{ The script for a shell. Lines are separated by #10. }
+{ Generates a static shell completion script for the command tree rooted at
+  `Root` targeting `Shell`, with lines separated by `#10`. Hidden commands and
+  hidden flags are excluded. }
 function GenerateCompletion(Root: TCommand; Shell: TShell): string;
 
 implementation
