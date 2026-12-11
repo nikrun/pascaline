@@ -1,0 +1,13 @@
+schemaVersion: 1
+
+program:
+  name: console
+  description: Interactive Console live spinner and progress bar showcase
+  license: MIT
+  entry: console.pas
+
+  toolchain:
+    fpc: 3.2.2
+
+  dependencies:
+    pascaline: ../..

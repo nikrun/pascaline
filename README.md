@@ -1,6 +1,6 @@
 # Pascaline
 
-Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANSI-aware text, styling, Markdown, command-line interfaces and text user interfaces.
+Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANSI-aware text, styling, Markdown, live console output, command-line interfaces and text user interfaces.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/showcase-dark.png">
@@ -9,23 +9,26 @@ Layered terminal libraries for Free Pascal: terminal detection, Unicode- and ANS
 
 Pascaline is **one repository with small, strictly layered units**. Pascal's unit of dependency is the `uses` clause: units you do not use are not compiled, so you take only what you need. No dependencies beyond the Free Pascal RTL. Requires Free Pascal 3.2.2 or newer.
 
-## Components
+## Architecture & Components
 
-| Component | Units | Status | Purpose |
-|---|---|---|---|
-| Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
-| Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
-| Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
-| Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel`, `.Layout` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels, rules, stacks and prefixes |
-| Markdown | `Pascaline.Markdown`, `.Inline` | usable | Markdown documents as renderables; every style comes from the theme |
-| Cli | `Pascaline.Cli.Command`, `.Parser`, `.Help`, `.Completion`, `.App` | usable | Command model, parser, generated help and shell completion, program runner (CLI = Command Line Interface) |
-| Tui | `Pascaline.Tui.*` | planned | Prompts and full-screen UI (TUI = Text User Interface) |
+Pascaline organizes its units into **three abstraction tiers** (`src/foundation`, `src/components`, `src/apps`), while keeping Pascal unit names clean and flat (`Pascaline.<Component>[.<Part>].pas`):
 
-Layering, enforced by `scripts/check-layers.ps1`: a unit may only use units of its own component or a lower one.
+| Tier | Component | Units | Status | Purpose |
+|---|---|---|---|---|
+| **Foundation** | Term | `Pascaline.Term` | usable | Terminal capabilities: TTY, color profile, size, hyperlinks, Unicode, Windows ANSI |
+| **Foundation** | Text | `Pascaline.Text` | usable | UTF-8, display width in cells, ANSI-aware align, truncate and word wrap |
+| **Foundation** | Core | `Pascaline.Core.Style`, `.Segment`, `.Render` | usable | Colors and styles as data with automatic downgrade, styled `Segment`s, the `IRenderable` contract |
+| **Components** | Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel`, `.Layout` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels, rules, stacks and prefixes |
+| **Components** | Markdown | `Pascaline.Markdown`, `.Inline` | usable | Markdown documents as renderables; every style comes from the theme |
+| **Apps** | Console | `Pascaline.Console`, `.Spinner`, `.Progress` | usable | Scrollback console output, inline live regions with CI/non-TTY fallback, animated spinners, progress bars |
+| **Apps** | Cli | `Pascaline.Cli.Command`, `.Parser`, `.Help`, `.Completion`, `.App` | usable | Command model, parser, generated help and shell completion, program runner (CLI = Command Line Interface) |
+| **Apps** | Tui | `Pascaline.Tui.*` | planned | Full-screen event-driven terminal applications: alternate buffer, windows, menus, controls (TUI = Text User Interface) |
+
+Layering and directory placement are enforced by `scripts/check-layers.ps1`: a unit may only use units of its own component or a lower layer.
 
 ```text
-Cli ──► Markdown ──► Style ──► Core ──► Term, Text
-Tui ──────────────► Style
+Cli ──► Console, Markdown ──► Style ──► Core ──► Term, Text
+Tui ────────────────────────► Style
 ```
 
 ### Term: `Pascaline.Term`
@@ -73,6 +76,14 @@ Styling as plain data, and the one contract everything that draws text implement
   <img alt="Pascaline Markdown Rendering" src="docs/images/markdown-light.png">
 </picture>
 
+### Console: `Pascaline.Console.*`
+
+Scrollback output and inline dynamic feedback without taking over the whole screen (see [`examples/console`](examples/console/console.pas)):
+
+- **`Pascaline.Console`**: `TConsole` bundles capability detection (`DetectCapabilities`), `TRenderOptions`, `TTheme`, and an injectable `IConsoleSink` (`TStdConsoleSink` or `TConsoleBufferSink` for tests). `BeginLive` / `UpdateLive` / `EndLive` emit atomic overwrite-in-place redraws (no erase-before-draw flicker), skip identical frames, throttle updates to `MinUpdateIntervalMs` (`DefaultLiveIntervalMs = 60` ms, injectable `Clock` for deterministic tests, bypassable via `Force`), restore the cursor on exit, and degrade automatically to clean status lines when stdout is piped or running in CI.
+- **`Pascaline.Console.Spinner`**: `TSpinner` (`skBraille`, `skDots`, `skLine`) with automatic ASCII fallback, throttled tick rotation, and `Succeed`/`Fail` completion lines.
+- **`Pascaline.Console.Progress`**: `IProgressBar` (pure `IRenderable` width-adapting bar) and `TProgress` live controller that throttles intermediate updates while always rendering completion (`100%`).
+
 ### Cli: `Pascaline.Cli.*`
 
 A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions and examples. **Help, completion and parsing are all derived from that one tree.**
@@ -102,11 +113,16 @@ See [`examples/cli`](examples/cli/cli.pas).
 ## Layout
 
 ```text
-nik.yaml    package manifest (units, toolchain)
-src/        Pascaline.<Component>[.<Part>].pas
-tests/      Pascaline.<Component>[.<Part>].Test.pas (run by nik test)
-examples/   one folder per runnable program, each with its own nik.yaml
-scripts/    generate-tables.ps1, check-layers.ps1
+nik.yaml           package manifest (units, toolchain)
+src/
+  foundation/      Term, Text, Core (Pascaline.Term, .Text, .Core.*)
+  components/      Style, Markdown (Pascaline.Style.*, .Markdown*)
+  apps/
+    console/       Pascaline.Console.*
+    cli/           Pascaline.Cli.*
+tests/             <tier>/Pascaline.<Part>.Test.pas (run by nik test)
+examples/          one folder per runnable program, each with its own nik.yaml
+scripts/           generate-tables.ps1, check-layers.ps1
 ```
 
 ## Usage
@@ -139,9 +155,10 @@ See the header comment of each unit for its full API, and `examples/`.
 Pascaline is built and tested with [`nik`](https://github.com/nikrun/cli); `nik.yaml` declares a `package:` (a collection of units) and pins Free Pascal 3.2.2. `nik` installs the SDK on first use.
 
 ```powershell
-nik test                      # discovers tests/*.Test.pas and runs them
-nik build -m examples/probe   # builds an example, which depends on this package
+nik test                        # discovers tests/<tier>/*.Test.pas and runs them
+nik build -m examples/probe     # builds an example, which depends on this package
 nik build -m examples/demo
+nik run -m examples/console     # runs the Console spinner and progress bar demo
 ```
 
 CI (`.github/workflows/ci.yml`) uses [`nikrun/github-setup`](https://github.com/nikrun/github-setup) and runs the same commands on Windows, Linux and macOS, plus the layering check:

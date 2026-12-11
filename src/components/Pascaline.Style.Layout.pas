@@ -29,8 +29,7 @@ function NewStack(Gap: Integer): IStack;
 { Renders Content to the width left by the prefix and puts FirstPrefix before
   its first line and RestPrefix before every further line. The prefixes are
   padded to the same width. }
-function RenderWithPrefix(const Content: IRenderable; const FirstPrefix, RestPrefix: TSegmentLine;
-  const Options: TRenderOptions): TSegmentLines;
+function RenderWithPrefix(const Content: IRenderable; const FirstPrefix, RestPrefix: TSegmentLine; const Options: TRenderOptions): TSegmentLines;
 
 function NewPrefixed(const Content: IRenderable; const FirstPrefix, RestPrefix: TSegmentLine): IRenderable;
 

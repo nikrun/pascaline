@@ -42,10 +42,8 @@ const
 function SystemEnvLookup(const Name: string): string;
 
 { Pure detection rules (no I/O besides Lookup). }
-function DetectColorProfile(IsTty, VtAvailable: Boolean;
-  Lookup: TEnvLookup): TColorProfile;
-function DetectHyperlinks(IsTty: Boolean; Profile: TColorProfile;
-  Lookup: TEnvLookup): Boolean;
+function DetectColorProfile(IsTty, VtAvailable: Boolean; Lookup: TEnvLookup): TColorProfile;
+function DetectHyperlinks(IsTty: Boolean; Profile: TColorProfile; Lookup: TEnvLookup): Boolean;
 function DetectUnicode(Lookup: TEnvLookup): Boolean;
 
 { Operating system queries. }
@@ -59,9 +57,7 @@ procedure EnableUtf8Output;
 
 { Full detection for one stream. On Windows this enables ANSI processing when
   the stream is a console. Lookup = nil uses the process environment. }
-function DetectCapabilities(Stream: TTermStream;
-  Lookup: TEnvLookup = nil): TTermCapabilities;
-
+function DetectCapabilities(Stream: TTermStream; Lookup: TEnvLookup = nil): TTermCapabilities;
 function ColorProfileName(Profile: TColorProfile): string;
 
 implementation

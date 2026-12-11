@@ -48,8 +48,7 @@ type
     reported and returns the exit code. Parsed.Error, ErrorMessage and Suggestion
     describe the mistake. Without one, it is shown as an error with a hint and the
     exit code is ExitUsage. }
-  TUsageErrorHandler = function(Parsed: TParseResult; const Options: TRenderOptions;
-    const Sink: ICliSink): Integer;
+  TUsageErrorHandler = function(Parsed: TParseResult; const Options: TRenderOptions; const Sink: ICliSink): Integer;
 
   TCliApp = class
   private
@@ -57,8 +56,7 @@ type
     FTheme: TTheme;
     FOnException: TExceptionHandler;
     FOnUsageError: TUsageErrorHandler;
-    procedure ReportUsageError(const Command: TCommand; const Message, Suggestion: string;
-      const Options: TRenderOptions; const Sink: ICliSink);
+    procedure ReportUsageError(const Command: TCommand; const Message, Suggestion: string; const Options: TRenderOptions; const Sink: ICliSink);
   public
     { Takes ownership of Root and adds the built in commands and flags to it. }
     constructor Create(Root: TCommand; const Theme: TTheme);
@@ -246,7 +244,9 @@ var
   I: Integer;
   Caps: TTermCapabilities;
   Options: TRenderOptions;
+  s: string;
 begin
+	s := 'Test';
   EnableUtf8Output;
   Caps := DetectCapabilities(tsStdOut);
   Options := RenderOptionsFor(Caps);
@@ -257,6 +257,16 @@ begin
     Args[I - 1] := ParamStr(I);
 
   Result := Execute(Args, Options, TConsoleSink.Create);
+end;
+
+procedure Demo;
+var
+  Text, Read, Result: string;   // Keywords als Bezeichner
+begin
+  Text := 'Zeile 1'#13#10'Zeile 2';
+  Text := 'Don''t';
+  Read := 'x';
+  Result := Text;
 end;
 
 end.
