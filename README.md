@@ -21,7 +21,7 @@ Pascaline organizes its units into **three abstraction tiers** (`src/foundation`
 | **Components** | Style | `Pascaline.Style.Theme`, `.Border`, `.Table`, `.Panel`, `.Layout` | usable | Themes with semantic roles, border sets, tables that fit the terminal, panels, rules, stacks and prefixes |
 | **Components** | Markdown | `Pascaline.Markdown`, `.Inline` | usable | Markdown documents as renderables; every style comes from the theme |
 | **Apps** | Console | `Pascaline.Console`, `.Spinner`, `.Progress` | usable | Scrollback console output, inline live regions with CI/non-TTY fallback, animated spinners, progress bars |
-| **Apps** | Cli | `Pascaline.Cli.Command`, `.Parser`, `.Help`, `.Completion`, `.App` | usable | Command model, parser, generated help and shell completion, program runner (CLI = Command Line Interface) |
+| **Apps** | Cli | `Pascaline.Cli.Command`, `.Parser`, `.Help`, `.Completion`, `.Json`, `.App` | usable | Command model, parser, generated help, shell completion, JSON metadata export, program runner (CLI = Command Line Interface) |
 | **Apps** | Tui | `Pascaline.Tui.*` | planned | Full-screen event-driven terminal applications: alternate buffer, windows, menus, controls (TUI = Text User Interface) |
 
 Layering and directory placement are enforced by `scripts/check-layers.ps1`: a unit may only use units of its own component or a lower layer.
@@ -92,7 +92,8 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
 - `Parser`: `--flag value`, `--flag=value`, `-f value`, `-fvalue`, short flag clusters, `--`, persistent flags, required flags and arguments, and "did you mean" suggestions for mistyped commands and flags
 - `Help`: pages in the layout of the GitHub and GitLab tools (USAGE, COMMANDS in groups, ARGUMENTS, FLAGS, GLOBAL FLAGS, EXAMPLES), styled by the theme. Command lists show names only and line up across groups
 - `Completion`: static completion scripts for bash, zsh, fish and PowerShell
-- `App`: `TCliApp.Run` runs the tree on the console and adds `help`, `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
+- `Json`: `ExportCommandJson` serializes the declarative command tree (usage, arguments, own and inherited flags, subcommands) as RFC 8259 JSON for documentation generators and tooling
+- `App`: `TCliApp.Run` runs the tree on the console and adds `help` (including `help --json`), `completion`, `--help` and `--version`. `Execute` takes a sink instead, so a whole program can be tested
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/cli-help-dark.png">
@@ -104,7 +105,7 @@ A program is a tree of `TCommand`s with flags, arguments, Markdown descriptions 
   <img alt="Pascaline CLI Error Suggestions" src="docs/images/cli-error-light.png">
 </picture>
 
-Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). The library produces no JSON: a program that wants machine-readable output builds it itself.
+Handlers write through the context (`WriteLine`, `Emit` for any renderable, `EmitError`). Handler runtime output is left to the program (if a command wants `--json` results, it builds them itself), while `Pascaline.Cli.Json` exports the declarative command tree metadata as JSON.
 
 Two hooks let a program decide how failures are reported, for example as a JSON object: `TCliApp.OnException` (an exception in a handler: report it and return the exit code) and `TCliApp.OnUsageError` (an unknown command or flag, a missing argument). A command with `PassThrough` hands everything after `--` untouched to its handler (`Context.PassThroughArgs`), for commands that start another program.
 

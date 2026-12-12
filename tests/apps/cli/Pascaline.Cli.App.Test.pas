@@ -5,8 +5,10 @@ unit Pascaline.Cli.App.Test;
 interface
 
 uses
-  Classes, SysUtils, fpcunit, testregistry, Pascaline.Term, Pascaline.Core.Render,
-  Pascaline.Style.Theme, Pascaline.Cli.Command, Pascaline.Cli.App, Pascaline.Cli.TestKit;
+  Classes, SysUtils, fpjson, jsonparser, fpcunit, testregistry,
+  Pascaline.Term, Pascaline.Core.Render, Pascaline.Style.Theme,
+  Pascaline.Cli.Command, Pascaline.Cli.App, Pascaline.Cli.Json,
+  Pascaline.Cli.TestKit;
 
 type
   TAppTests = class(TTestCase)
@@ -37,6 +39,7 @@ type
     procedure RejectsUnknownShells;
     procedure ChecksArgumentsOfBuiltInCommands;
     procedure KeepsHandlersTheCallerAlreadyDefined;
+    procedure ExportsHelpAsJsonForRootAndSubcommand;
   end;
 
   TBufferSinkTests = class(TTestCase)
@@ -235,6 +238,71 @@ begin
     AssertEquals('My own help', Root.FindChild('help').Summary);
   finally
     App.Free;
+  end;
+end;
+
+procedure TAppTests.ExportsHelpAsJsonForRootAndSubcommand;
+var
+  Doc, Cmd, HelpCmd, CompCmd: TJSONObject;
+  Commands, InheritedFlags: TJSONArray;
+  I: Integer;
+  HasConfig, HasVerbose, HasJsonFlag: Boolean;
+begin
+  AssertEquals(ExitOk, Invoke(['help', '--json']));
+  AssertEquals('', FSink.Errors);
+  Doc := GetJSON(FSink.Output) as TJSONObject;
+  try
+    AssertEquals(CliJsonSchemaVersion, Doc.Integers['schemaVersion']);
+    Cmd := Doc.Objects['command'];
+    AssertEquals('nik', Cmd.Strings['name']);
+    Commands := Cmd.Arrays['commands'];
+    HelpCmd := nil;
+    CompCmd := nil;
+    for I := 0 to Commands.Count - 1 do
+    begin
+      if Commands.Objects[I].Strings['name'] = 'help' then
+        HelpCmd := Commands.Objects[I];
+      if Commands.Objects[I].Strings['name'] = 'completion' then
+        CompCmd := Commands.Objects[I];
+    end;
+    AssertNotNull(HelpCmd);
+    AssertNotNull(CompCmd);
+
+    HasJsonFlag := False;
+    for I := 0 to HelpCmd.Arrays['flags'].Count - 1 do
+      if HelpCmd.Arrays['flags'].Objects[I].Strings['name'] = 'json' then
+        HasJsonFlag := True;
+    AssertTrue(HasJsonFlag);
+  finally
+    Doc.Free;
+  end;
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+
+  AssertEquals(ExitOk, Invoke(['help', 'sdk', 'install', '--json']));
+  AssertEquals('', FSink.Errors);
+  Doc := GetJSON(FSink.Output) as TJSONObject;
+  try
+    Cmd := Doc.Objects['command'];
+    AssertEquals('nik sdk install', Cmd.Strings['path']);
+    AssertEquals(1, Cmd.Arrays['arguments'].Count);
+    AssertEquals('version', Cmd.Arrays['arguments'].Objects[0].Strings['name']);
+    InheritedFlags := Cmd.Arrays['inheritedFlags'];
+    HasConfig := False;
+    HasVerbose := False;
+    for I := 0 to InheritedFlags.Count - 1 do
+    begin
+      if InheritedFlags.Objects[I].Strings['name'] = 'config' then
+        HasConfig := True;
+      if InheritedFlags.Objects[I].Strings['name'] = 'verbose' then
+        HasVerbose := True;
+    end;
+    AssertTrue(HasConfig);
+    AssertTrue(HasVerbose);
+  finally
+    Doc.Free;
   end;
 end;
 

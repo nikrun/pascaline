@@ -114,7 +114,7 @@ implementation
 
 uses
   Pascaline.Term, Pascaline.Core.Style, Pascaline.Cli.Parser, Pascaline.Cli.Help,
-  Pascaline.Cli.Completion;
+  Pascaline.Cli.Completion, Pascaline.Cli.Json;
 
 type
   TConsoleSink = class(TInterfacedObject, ICliSink)
@@ -158,7 +158,10 @@ begin
       Exit(ExitUsage);
     end;
   end;
-  Context.WriteLine(RenderToString(NewHelp(Target, Context.Theme), Context.Options));
+  if Context.FlagBool('json') then
+    Context.WriteLine(ExportCommandJson(Target))
+  else
+    Context.WriteLine(RenderToString(NewHelp(Target, Context.Theme), Context.Options));
   Result := ExitOk;
 end;
 
@@ -189,6 +192,7 @@ begin
   begin
     HelpCommand := FRoot.AddCommand(TCommand.Create('help', 'Help about any command'));
     HelpCommand.AddArgument('command', 'The command to show help for', False, True);
+    HelpCommand.AddFlag(BoolFlag('json', #0, 'Output command metadata as JSON'));
     HelpCommand.Handler := @HelpHandler;
   end;
 
