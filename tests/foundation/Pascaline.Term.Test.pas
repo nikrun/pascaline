@@ -49,7 +49,19 @@ type
     procedure CapabilitiesUseDefaultSize;
   end;
 
+  TConsoleCodePageTests = class(TTestCase)
+  published
+    procedure Utf8OutputIsUndoneAtTheEnd;
+  end;
+
 implementation
+
+{$IFDEF WINDOWS}
+function GetConsoleOutputCP: LongWord; stdcall; external 'kernel32.dll';
+function SetConsoleOutputCP(CodePage: LongWord): LongBool; stdcall; external 'kernel32.dll';
+function GetConsoleCP: LongWord; stdcall; external 'kernel32.dll';
+function SetConsoleCP(CodePage: LongWord): LongBool; stdcall; external 'kernel32.dll';
+{$ENDIF}
 
 var
   GEnv: TStringList;
@@ -262,11 +274,50 @@ begin
   end;
 end;
 
+procedure TConsoleCodePageTests.Utf8OutputIsUndoneAtTheEnd;
+{$IFDEF WINDOWS}
+var
+  OutputBefore, InputBefore: LongWord;
+begin
+  OutputBefore := GetConsoleOutputCP;
+  InputBefore := GetConsoleCP;
+  if OutputBefore = 0 then
+  begin
+    Ignore('The test runner has no console.');
+    Exit;
+  end;
+  try
+    // The code pages of a console a program is started in, e.g. after 'chcp 850'
+    RestoreConsoleCodePages;
+    SetConsoleOutputCP(850);
+    SetConsoleCP(850);
+    EnableUtf8Output;
+    AssertEquals('UTF-8 while the program runs', 65001, GetConsoleOutputCP);
+    AssertEquals(65001, GetConsoleCP);
+    EnableUtf8Output;
+    RestoreConsoleCodePages;
+    AssertEquals('the console has its own output code page again', 850, GetConsoleOutputCP);
+    AssertEquals('and its input code page', 850, GetConsoleCP);
+    SetConsoleOutputCP(437);
+    RestoreConsoleCodePages;
+    AssertEquals('only once per EnableUtf8Output', 437, GetConsoleOutputCP);
+  finally
+    SetConsoleOutputCP(OutputBefore);
+    SetConsoleCP(InputBefore);
+  end;
+end;
+{$ELSE}
+begin
+  Ignore('Only Windows consoles have code pages.');
+end;
+{$ENDIF}
+
 initialization
   GEnv := TStringList.Create;
   RegisterTest(TColorProfileTests);
   RegisterTest(THyperlinkTests);
   RegisterTest(TUnicodeAndCapabilityTests);
+  RegisterTest(TConsoleCodePageTests);
 
 finalization
   GEnv.Free;

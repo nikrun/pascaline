@@ -92,8 +92,14 @@ function QueryTerminalSize(Stream: TTermStream; out Width, Height: Integer): Boo
 function EnableVirtualTerminal(Stream: TTermStream): Boolean;
 
 { Switches Windows console input/output and RTL `Output`/`StdErr` text files to
-  UTF-8 (`CP_UTF8`). No-op on non-Windows platforms. }
+  UTF-8 (`CP_UTF8`). The console code pages from before the first call are set again
+  when the program ends (`RestoreConsoleCodePages`). No-op on non-Windows platforms. }
 procedure EnableUtf8Output;
+
+{ Sets the Windows console input/output code pages back to those before the first
+  `EnableUtf8Output`, so the console the program ran in keeps its own. Runs when the
+  unit is finalized; later calls do nothing until `EnableUtf8Output` runs again. }
+procedure RestoreConsoleCodePages;
 
 { Detects all terminal capabilities for `Stream`. On Windows consoles, also
   enables virtual terminal processing. Uses `SystemEnvLookup` when `Lookup` is `nil`,
@@ -275,16 +281,42 @@ begin
   Result := SetConsoleMode(H, Mode or Flag);
 end;
 
+var
+  GCodePagesSaved: Boolean;
+  GSavedOutputCodePage, GSavedInputCodePage: UINT;
+
 procedure EnableUtf8Output;
 begin
-  {$IFDEF WINDOWS}
+  if not GCodePagesSaved then
+  begin
+    // 0 when the program has no console
+    GSavedOutputCodePage := GetConsoleOutputCP;
+    GSavedInputCodePage := GetConsoleCP;
+    GCodePagesSaved := True;
+  end;
   SetConsoleOutputCP(CP_UTF8);
   SetConsoleCP(CP_UTF8);
-  {$ENDIF}
   SetMultiByteConversionCodePage(CP_UTF8);
   DefaultSystemCodePage := CP_UTF8;
   SetTextCodePage(Output, CP_UTF8);
   SetTextCodePage(StdErr, CP_UTF8);
+end;
+
+procedure RestoreConsoleCodePages;
+begin
+  if not GCodePagesSaved then
+    Exit;
+  GCodePagesSaved := False;
+  // What is written so far is shown in UTF-8
+  {$PUSH}{$I-}
+  Flush(Output);
+  Flush(StdErr);
+  {$POP}
+  InOutRes := 0;
+  if GSavedOutputCodePage <> 0 then
+    SetConsoleOutputCP(GSavedOutputCodePage);
+  if GSavedInputCodePage <> 0 then
+    SetConsoleCP(GSavedInputCodePage);
 end;
 {$ELSE}
 function StreamHandle(Stream: TTermStream): LongInt;
@@ -319,6 +351,10 @@ begin
 end;
 
 procedure EnableUtf8Output;
+begin
+end;
+
+procedure RestoreConsoleCodePages;
 begin
 end;
 {$ENDIF}
@@ -377,5 +413,8 @@ begin
     Result := 'unknown';
   end;
 end;
+
+finalization
+  RestoreConsoleCodePages;
 
 end.
