@@ -17,6 +17,7 @@ type
     FSink: TBufferSink;
     FSinkLifetime: ICliSink;
     FOptions: TRenderOptions;
+    FSavedCodePage: TSystemCodePage;
     function Invoke(const Items: array of string): Integer;
   protected
     procedure SetUp; override;
@@ -56,6 +57,8 @@ end;
 
 procedure TAppTests.SetUp;
 begin
+  FSavedCodePage := DefaultSystemCodePage;
+  SetMultiByteConversionCodePage(CP_UTF8);
   FApp := TCliApp.Create(BuildSampleTree, PlainTheme);
   FSink := TBufferSink.Create;
   FSinkLifetime := FSink;
@@ -67,6 +70,7 @@ procedure TAppTests.TearDown;
 begin
   FSinkLifetime := nil;
   FApp.Free;
+  SetMultiByteConversionCodePage(FSavedCodePage);
 end;
 
 function TAppTests.Invoke(const Items: array of string): Integer;

@@ -12,6 +12,7 @@ type
   TCliJsonTests = class(TTestCase)
   private
     FRoot: TCommand;
+    FSavedCodePage: TSystemCodePage;
     function ParseExport(const Command: TCommand): TJSONObject; overload;
     function ParseExport(const Command: TCommand;
       const Options: TCommandJsonOptions): TJSONObject; overload;
@@ -67,12 +68,17 @@ end;
 
 procedure TCliJsonTests.SetUp;
 begin
+  // FPC 3.2.2's jsonreader corrupts UTF-8 strings when DefaultSystemCodePage <> CP_UTF8
+  // (as on Unix without cwstring). Align the test process code page with UTF-8.
+  FSavedCodePage := DefaultSystemCodePage;
+  SetMultiByteConversionCodePage(CP_UTF8);
   FRoot := BuildSampleTree;
 end;
 
 procedure TCliJsonTests.TearDown;
 begin
   FRoot.Free;
+  SetMultiByteConversionCodePage(FSavedCodePage);
 end;
 
 procedure TCliJsonTests.ExportsFullCommandTreeWithMetadata;
@@ -332,16 +338,38 @@ begin
 end;
 
 procedure TCliJsonTests.EscapesSpecialCharactersAndPreservesUtf8;
+const
+  Utf8Tail = #$C3#$A4#$C3#$B6#$C3#$BC' '#$E3#$81#$93#$E3#$82#$93;
+  ExpectedJsonValue = '"Quote \"hi\" \\ slash \b\t\n\f\r ctrl \u0001\u001b utf8 ' + Utf8Tail + '"';
 var
-  Root: TCommand;
+  Root, AsciiRoot: TCommand;
   RootDoc, Cmd: TJSONObject;
-  TrickyText: string;
+  TrickyText, RawJson, AsciiCpJson: string;
 begin
-  TrickyText := 'Quote "hi" \ slash '#8#9#10#12#13' ctrl '#$01#$1B' utf8 ' +
-    #$C3#$A4#$C3#$B6#$C3#$BC' '#$E3#$81#$93#$E3#$82#$93;
+  TrickyText := 'Quote "hi" \ slash '#8#9#10#12#13' ctrl '#$01#$1B' utf8 ' + Utf8Tail;
   Root := TCommand.Create('tool', TrickyText);
   try
     Root.Description := TrickyText;
+    RawJson := ExportCommandJson(Root);
+    AssertTrue(Pos('"summary": ' + ExpectedJsonValue, RawJson) > 0);
+    AssertTrue(Pos('"description": ' + ExpectedJsonValue, RawJson) > 0);
+
+    // ExportCommandJson itself must emit identical UTF-8 bytes even when
+    // DefaultSystemCodePage is CP_ASCII (the Unix default without cwstring).
+    SetMultiByteConversionCodePage(CP_ASCII);
+    try
+      AsciiRoot := TCommand.Create(Copy('tool', 1, 4), Copy(TrickyText, 1, Length(TrickyText)));
+      try
+        AsciiRoot.Description := Copy(TrickyText, 1, Length(TrickyText));
+        AsciiCpJson := ExportCommandJson(AsciiRoot);
+        AssertTrue(Pos('"summary": ' + ExpectedJsonValue, AsciiCpJson) > 0);
+      finally
+        AsciiRoot.Free;
+      end;
+    finally
+      SetMultiByteConversionCodePage(CP_UTF8);
+    end;
+
     RootDoc := ParseExport(Root);
     try
       Cmd := RootDoc.Objects['command'];
