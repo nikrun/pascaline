@@ -12,6 +12,7 @@ All screenshots are generated directly from the real Pascal programs in `example
 | `markdown-{dark,light}.png` | [`examples/markdown/markdown.pas`](../../examples/markdown/markdown.pas) | `./markdown` | Rendered Markdown with headings, lists, code blocks, OSC-8 hyperlinks |
 | `cli-help-{dark,light}.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet --help` | Auto-generated CLI help page in GitHub/GitLab style |
 | `cli-error-{dark,light}.png` | [`examples/cli/cli.pas`](../../examples/cli/cli.pas) | `./greet helo` | Levenshtein suggestion (*"unknown command 'helo'. Did you mean 'help'?"*) |
+| `console-{dark,light}.{gif,mp4,webm}` | [`examples/console/console.pas`](../../examples/console/console.pas) | `nik run -q examples/console` | Animated live regions: `skPulse` color-wave spinner, `skBraille` spinner, `TProgress` bar, and status panel (captured via `scene-runner` from [`scenes/console.json`](../../scenes/console.json)) |
 
 ## How they are generated
 
@@ -32,6 +33,12 @@ Requires [`nik`](https://github.com/nikrun/cli) and [`freeze`](https://github.co
 
 ```powershell
 pwsh scripts/screenshots.ps1
+```
+
+To regenerate the animated console clips (`console-{dark,light}.{gif,mp4,webm}` and `-poster.png`) using [`scene-runner`](https://github.com/nikrun/scene-runner):
+
+```powershell
+node ../scene-runner/bin/scene-runner.mjs ./scenes
 ```
 
 ### In GitHub Actions

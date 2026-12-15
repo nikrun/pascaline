@@ -6,12 +6,14 @@ interface
 
 uses
   Classes, SysUtils, fpcunit, testregistry,
-  Pascaline.Term, Pascaline.Console, Pascaline.Console.Spinner;
+  Pascaline.Term, Pascaline.Core.Style, Pascaline.Style.Theme,
+  Pascaline.Console, Pascaline.Console.Spinner;
 
 type
   TSpinnerTests = class(TTestCase)
   published
     procedure CyclesUnicodeAndAsciiFrames;
+    procedure PulseSpinnerBloomsCollapsesAndShiftsColors;
     procedure AnimatesAndCompletesOnTty;
     procedure TickAdvancesFrameOnlyWhenThrottleAllows;
     procedure NonTtyEmitsOnlyFinalStatusLine;
@@ -38,6 +40,64 @@ begin
   AssertTrue('braille frame non-empty', SpinnerFrame(skBraille, 0, True) <> '');
   AssertTrue('braille frames differ', SpinnerFrame(skBraille, 0, True) <> SpinnerFrame(skBraille, 1, True));
   AssertTrue('dots frame non-empty', SpinnerFrame(skDots, 2, True) <> '');
+  AssertEquals('|', SpinnerFrame(skPulse, 0, False));
+  AssertEquals('/', SpinnerFrame(skPulse, 1, False));
+end;
+
+procedure TSpinnerTests.PulseSpinnerBloomsCollapsesAndShiftsColors;
+var
+  Theme, CustomTheme: TTheme;
+  S0, S5, S6, CustomMid: TStyle;
+  Buf: TConsoleBufferSink;
+  Con: TConsole;
+  Spin: TSpinner;
+begin
+  // Choreography: starts at single dot, reaches full 6-dot block, collapses back, and wraps at 21.
+  AssertEquals(#$E2#$A0#$82, SpinnerFrame(skPulse, 0, True));
+  AssertEquals(#$E2#$A0#$BF, SpinnerFrame(skPulse, 5, True));
+  AssertEquals(#$E2#$A0#$BF, SpinnerFrame(skPulse, 6, True));
+  AssertEquals(#$E2#$A0#$82, SpinnerFrame(skPulse, 10, True));
+  AssertEquals(#$E2#$A0#$BF, SpinnerFrame(skPulse, 14, True));
+  AssertEquals(SpinnerFrame(skPulse, 0, True), SpinnerFrame(skPulse, 21, True));
+  AssertEquals(SpinnerFrame(skPulse, 3, True), SpinnerFrame(skPulse, -3, True));
+
+  // Color wave shifts across frames — including across consecutive full-block frames (5 and 6).
+  Theme := DefaultTheme;
+  S0 := SpinnerStyle(skPulse, 0, Theme);
+  S5 := SpinnerStyle(skPulse, 5, Theme);
+  S6 := SpinnerStyle(skPulse, 6, Theme);
+  AssertTrue('pulse uses RGB color wave on default theme', S0.Foreground.Kind = ckRgb);
+  AssertFalse('color shifts into full bloom', StylesEqual(S0, S5));
+  AssertFalse('consecutive full-block frames shimmer in color', StylesEqual(S5, S6));
+
+  // Other spinner kinds keep static trPrimary styling; PlainTheme stays completely unstyled.
+  AssertTrue('braille uses static primary role',
+    StylesEqual(ThemeStyle(Theme, trPrimary), SpinnerStyle(skBraille, 4, Theme)));
+  AssertTrue('plain theme disables pulse color wave',
+    StyleIsPlain(SpinnerStyle(skPulse, 5, PlainTheme)));
+
+  // Custom RGB themes interpolate smoothly between trPrimary and trAccent.
+  CustomTheme := DefaultTheme;
+  SetThemeStyle(CustomTheme, trPrimary, MakeStyle(ColorRgb(10, 200, 100), ColorDefault));
+  SetThemeStyle(CustomTheme, trAccent, MakeStyle(ColorRgb(210, 100, 20), ColorDefault));
+  CustomMid := SpinnerStyle(skPulse, 5, CustomTheme);
+  AssertTrue('custom theme produces interpolated RGB', CustomMid.Foreground.Kind = ckRgb);
+  AssertTrue('interpolated red lies between primary and accent',
+    (CustomMid.Foreground.Rgb.Red > 10) and (CustomMid.Foreground.Rgb.Red < 210));
+
+  // End-to-end TrueColor rendering through TConsole + TSpinner.
+  Con := NewBufferedConsole(True, True, 80, cpTrueColor, Buf);
+  Spin := TSpinner.Create(Con, 'Thinking', skPulse);
+  try
+    Spin.Start;
+    AssertTrue('emits truecolor SGR escape', Pos(#27'[38;2;14;148;210m', Buf.Output) > 0);
+    AssertTrue('emits initial braille spark',
+      Pos(#$E2#$A0#$82 + ' ' + AnsiReset + 'Thinking', Buf.Output) > 0);
+    Spin.Succeed('Ready');
+  finally
+    Spin.Free;
+    Con.Free;
+  end;
 end;
 
 procedure TSpinnerTests.AnimatesAndCompletesOnTty;

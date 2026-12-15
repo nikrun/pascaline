@@ -1,0 +1,27 @@
+{
+  "$schema": "../../scene-runner/schema/scene.schema.json",
+  "workspace": "..",
+  "outputDir": "../docs/images",
+  "themes": ["dark", "light"],
+  "env": {
+    "TERM": "xterm-256color",
+    "COLORTERM": "truecolor",
+    "NO_COLOR": ""
+  },
+  "sidebar": false,
+  "window": {
+    "width": 1080,
+    "height": 640
+  },
+  "crop": {
+    "region": "terminal",
+    "width": 780,
+    "height": 300
+  },
+  "settings": {
+    "editor.fontSize": 14,
+    "editor.lineHeight": 21,
+    "terminal.integrated.fontSize": 15,
+    "terminal.integrated.lineHeight": 1.15
+  }
+}

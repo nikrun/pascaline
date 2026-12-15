@@ -81,8 +81,13 @@ Styling as plain data, and the one contract everything that draws text implement
 Scrollback output and inline dynamic feedback without taking over the whole screen (see [`examples/console`](examples/console/console.pas)):
 
 - **`Pascaline.Console`**: `TConsole` bundles capability detection (`DetectCapabilities`), `TRenderOptions`, `TTheme`, and an injectable `IConsoleSink` (`TStdConsoleSink` or `TConsoleBufferSink` for tests). `BeginLive` / `UpdateLive` / `EndLive` emit atomic overwrite-in-place redraws (no erase-before-draw flicker), skip identical frames, throttle updates to `MinUpdateIntervalMs` (`DefaultLiveIntervalMs = 60` ms, injectable `Clock` for deterministic tests, bypassable via `Force`), restore the cursor on exit, and degrade automatically to clean status lines when stdout is piped or running in CI.
-- **`Pascaline.Console.Spinner`**: `TSpinner` (`skBraille`, `skDots`, `skLine`) with automatic ASCII fallback, throttled tick rotation, and `Succeed`/`Fail` completion lines.
+- **`Pascaline.Console.Spinner`**: `TSpinner` (`skBraille`, `skDots`, `skPulse`, `skLine`) with automatic ASCII fallback, color-wave pulse animation, throttled tick rotation, and `Succeed`/`Fail` completion lines.
 - **`Pascaline.Console.Progress`**: `IProgressBar` (pure `IRenderable` width-adapting bar) and `TProgress` live controller that throttles intermediate updates while always rendering completion (`100%`).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/console-dark.gif">
+  <img alt="Pascaline Console Live Spinners and Progress" src="docs/images/console-light.gif">
+</picture>
 
 ### Cli: `Pascaline.Cli.*`
 

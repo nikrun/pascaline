@@ -18,12 +18,25 @@ begin
     Con.WriteLineStyled('Nikrun Console Layer Demo', trHeading);
     Con.WriteLine;
 
+    Spin := TSpinner.Create(Con, 'Synthesizing build plan', skPulse);
+    try
+      Spin.Start;
+      for I := 1 to 32 do
+      begin
+        Sleep(80);
+        Spin.Tick;
+      end;
+      Spin.Succeed('Build plan ready');
+    finally
+      Spin.Free;
+    end;
+
     Spin := TSpinner.Create(Con, 'Resolving offline cache');
     try
       Spin.Start;
-      for I := 1 to 10 do
+      for I := 1 to 15 do
       begin
-        Sleep(50);
+        Sleep(80);
         Spin.Tick;
       end;
       Spin.Succeed('Offline cache verified');
@@ -35,10 +48,10 @@ begin
     try
       Prog.Bar.SetBarWidth(24);
       Prog.Start;
-      for I := 1 to 10 do
+      for I := 1 to 20 do
       begin
-        Sleep(45);
-        Prog.Update(I * 10);
+        Sleep(65);
+        Prog.Update(I * 5);
       end;
       Prog.Complete('Built target cleanly');
     finally
