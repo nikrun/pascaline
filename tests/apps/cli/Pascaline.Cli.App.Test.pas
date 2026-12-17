@@ -41,6 +41,8 @@ type
     procedure ChecksArgumentsOfBuiltInCommands;
     procedure KeepsHandlersTheCallerAlreadyDefined;
     procedure ExportsHelpAsJsonForRootAndSubcommand;
+    procedure ConfiguresBuiltInCompletionAndMountedCompletionCommand;
+    procedure RendersAndExportsHelpTopics;
   end;
 
   TBufferSinkTests = class(TTestCase)
@@ -305,6 +307,128 @@ begin
     end;
     AssertTrue(HasConfig);
     AssertTrue(HasVerbose);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function CustomTopicHandler(Context: TCommandContext): Integer;
+var
+  Section: string;
+begin
+  if Length(Context.Args) > 1 then
+    Section := Context.Args[1]
+  else
+    Section := 'all';
+  Context.WriteLine('topic=' + Context.Args[0] + ' section=' + Section +
+    ' json=' + BoolToStr(Context.FlagBool('json'), True));
+  Result := ExitOk;
+end;
+
+procedure TAppTests.ConfiguresBuiltInCompletionAndMountedCompletionCommand;
+var
+  Root, ExportCmd: TCommand;
+  Opts: TCompletionOptions;
+  App: TCliApp;
+  Sink: TBufferSink;
+  Lifetime: ICliSink;
+begin
+  Root := TCommand.Create('nik', 'Toolchain');
+  Opts := Default(TCompletionOptions);
+  Opts.DisableDefaultCommand := True;
+  Root.CompletionOptions := Opts;
+  ExportCmd := Root.AddCommand(TCommand.Create('export', 'Export files'));
+  ExportCmd.AddCommand(NewCompletionCommand);
+
+  App := TCliApp.Create(Root, PlainTheme);
+  try
+    AssertTrue(Root.FindChild('completion') = nil);
+    Sink := TBufferSink.Create;
+    Lifetime := Sink;
+    AssertEquals(ExitOk, App.Execute(Args(['export', 'completion', 'bash']), FOptions, Lifetime));
+    AssertTrue(Pos('complete -F _nik nik', Sink.Output) > 0);
+    AssertTrue(Pos('export completion', Sink.Output) > 0);
+  finally
+    Lifetime := nil;
+    App.Free;
+  end;
+
+  Root := TCommand.Create('nik', 'Toolchain');
+  Opts := Default(TCompletionOptions);
+  Opts.HiddenDefaultCommand := True;
+  Root.CompletionOptions := Opts;
+  App := TCliApp.Create(Root, PlainTheme);
+  try
+    AssertNotNull(Root.FindChild('completion'));
+    AssertTrue(Root.FindChild('completion').Hidden);
+    Sink := TBufferSink.Create;
+    Lifetime := Sink;
+    AssertEquals(ExitOk, App.Execute(Args(['--help']), FOptions, Lifetime));
+    AssertEquals(0, Pos('Generate shell completion scripts', Sink.Output));
+    AssertEquals(ExitOk, App.Execute(Args(['completion', 'bash']), FOptions, Lifetime));
+    AssertTrue(Pos('complete -F _nik nik', Sink.Output) > 0);
+  finally
+    Lifetime := nil;
+    App.Free;
+  end;
+end;
+
+procedure TAppTests.RendersAndExportsHelpTopics;
+var
+  Topic, DynamicTopic: THelpTopic;
+  Doc: TJSONObject;
+begin
+  Topic := FApp.Root.AddTopic(THelpTopic.Create('environment', 'Environment variables',
+    'Set `NIKRUN_HOME` to override `~/.nikrun`.'));
+  Topic.SetAliases(['env']);
+
+  DynamicTopic := FApp.Root.AddTopic(THelpTopic.Create('manifest', 'Declarative nik.yaml reference'));
+  DynamicTopic.SetAliases(['nik.yaml']);
+  DynamicTopic.Handler := @CustomTopicHandler;
+
+  AssertEquals(ExitOk, Invoke(['--help']));
+  AssertTrue(Pos('HELP TOPICS', FSink.Output) > 0);
+  AssertTrue(Pos('environment  Environment variables', FSink.Output) > 0);
+  AssertTrue(Pos('manifest     Declarative nik.yaml reference', FSink.Output) > 0);
+  AssertTrue(Pos('Use "nik help <topic>" for more information about a topic.', FSink.Output) > 0);
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+  AssertEquals(ExitOk, Invoke(['help', 'env']));
+  AssertTrue(Pos('NIKRUN_HOME', FSink.Output) > 0);
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+  AssertEquals(ExitOk, Invoke(['help', 'environment', '--json']));
+  Doc := GetJSON(FSink.Output) as TJSONObject;
+  try
+    AssertEquals('environment', Doc.Objects['topic'].Strings['name']);
+    AssertEquals('Environment variables', Doc.Objects['topic'].Strings['summary']);
+  finally
+    Doc.Free;
+  end;
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+  AssertEquals(ExitUsage, Invoke(['help', 'environment', 'extra']));
+  AssertTrue(Pos('unknown help topic "extra"', FSink.Errors) > 0);
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+  AssertEquals(ExitOk, Invoke(['help', 'nik.yaml', 'build', '--json']));
+  AssertEquals(WithLineEnding('topic=nik.yaml section=build json=True'), FSink.Output);
+
+  FSinkLifetime := nil;
+  FSink := TBufferSink.Create;
+  FSinkLifetime := FSink;
+  AssertEquals(ExitOk, Invoke(['help', '--json']));
+  Doc := GetJSON(FSink.Output) as TJSONObject;
+  try
+    AssertEquals(2, Doc.Objects['command'].Arrays['topics'].Count);
   finally
     Doc.Free;
   end;

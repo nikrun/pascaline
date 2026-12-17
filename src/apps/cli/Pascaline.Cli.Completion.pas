@@ -129,6 +129,15 @@ begin
       for J := 0 to High(Command.Children[I].Aliases) do
         AddItem(Node.Items, Command.Children[I].Aliases[J], Command.Children[I].Summary, False);
     end;
+  if (Path = 'help') and (Command.Parent <> nil) then
+  begin
+    for I := 0 to Command.Parent.ChildCount - 1 do
+      if not Command.Parent.Children[I].Hidden then
+        AddItem(Node.Items, Command.Parent.Children[I].Name, Command.Parent.Children[I].Summary, False);
+    for I := 0 to Command.Parent.TopicCount - 1 do
+      if not Command.Parent.Topics[I].Hidden then
+        AddItem(Node.Items, Command.Parent.Topics[I].Name, Command.Parent.Topics[I].Summary, False);
+  end;
   Flags := Command.OwnFlags;
   AddFlags(Node.Items, Flags);
   Flags := Command.InheritedFlags;

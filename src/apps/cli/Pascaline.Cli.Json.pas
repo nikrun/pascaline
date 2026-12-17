@@ -47,6 +47,13 @@ function ExportCommandJson(const Command: TCommand): string; overload;
 function ExportCommandJson(const Command: TCommand;
   const Options: TCommandJsonOptions): string; overload;
 
+{ Serializes `Topic` as JSON using `DefaultCommandJsonOptions`. }
+function ExportTopicJson(const Topic: THelpTopic): string; overload;
+
+{ Serializes `Topic` as JSON using `Options`. }
+function ExportTopicJson(const Topic: THelpTopic;
+  const Options: TCommandJsonOptions): string; overload;
+
 implementation
 
 uses
@@ -352,10 +359,29 @@ begin
   WriterEndArray(Writer, not First);
 end;
 
+procedure WriteTopicObject(var Writer: TJsonWriter; const Topic: THelpTopic);
+var
+  First: Boolean;
+begin
+  First := True;
+  WriterBeginObject(Writer);
+  WriterBeginField(Writer, 'name', First);
+  WriterAppendString(Writer, Topic.Name);
+  WriterBeginField(Writer, 'summary', First);
+  WriterAppendString(Writer, Topic.Summary);
+  WriterBeginField(Writer, 'description', First);
+  WriterAppendString(Writer, Topic.Description);
+  WriterBeginField(Writer, 'aliases', First);
+  WriteStringArray(Writer, Topic.Aliases);
+  WriterBeginField(Writer, 'hidden', First);
+  WriterAppendBool(Writer, Topic.Hidden);
+  WriterEndObject(Writer, not First);
+end;
+
 procedure WriteCommandObject(var Writer: TJsonWriter; const Command: TCommand;
   const Options: TCommandJsonOptions);
 var
-  First, FirstChild: Boolean;
+  First, FirstChild, FirstTopic: Boolean;
   I: Integer;
 begin
   First := True;
@@ -410,6 +436,17 @@ begin
     end;
   WriterEndArray(Writer, not FirstChild);
 
+  WriterBeginField(Writer, 'topics', First);
+  FirstTopic := True;
+  WriterBeginArray(Writer);
+  for I := 0 to Command.TopicCount - 1 do
+    if Options.IncludeHidden or (not Command.Topics[I].Hidden) then
+    begin
+      WriterBeginArrayItem(Writer, FirstTopic);
+      WriteTopicObject(Writer, Command.Topics[I]);
+    end;
+  WriterEndArray(Writer, not FirstTopic);
+
   WriterEndObject(Writer, not First);
 end;
 
@@ -441,6 +478,31 @@ begin
     WriterAppend(Writer, 'null')
   else
     WriteCommandObject(Writer, Command, Options);
+  WriterEndObject(Writer, not First);
+  Result := WriterResult(Writer);
+end;
+
+function ExportTopicJson(const Topic: THelpTopic): string;
+begin
+  Result := ExportTopicJson(Topic, DefaultCommandJsonOptions);
+end;
+
+function ExportTopicJson(const Topic: THelpTopic;
+  const Options: TCommandJsonOptions): string;
+var
+  Writer: TJsonWriter;
+  First: Boolean;
+begin
+  WriterInit(Writer, Options.Pretty);
+  First := True;
+  WriterBeginObject(Writer);
+  WriterBeginField(Writer, 'schemaVersion', First);
+  WriterAppendInt(Writer, CliJsonSchemaVersion);
+  WriterBeginField(Writer, 'topic', First);
+  if Topic = nil then
+    WriterAppend(Writer, 'null')
+  else
+    WriteTopicObject(Writer, Topic);
   WriterEndObject(Writer, not First);
   Result := WriterResult(Writer);
 end;

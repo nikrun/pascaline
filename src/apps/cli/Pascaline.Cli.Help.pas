@@ -20,8 +20,11 @@ uses
 
 { Builds an `IRenderable` help page for `Command` styled using `Theme`,
   containing its description and sections (`USAGE`, `COMMANDS` or custom command
-  groups, `ARGUMENTS`, `FLAGS`, `GLOBAL FLAGS`, and `EXAMPLES`). }
+  groups, `HELP TOPICS`, `ARGUMENTS`, `FLAGS`, `GLOBAL FLAGS`, and `EXAMPLES`). }
 function NewHelp(const Command: TCommand; const Theme: TTheme): IRenderable;
+
+{ Builds an `IRenderable` Markdown page for `Topic` styled using `Theme`. }
+function NewTopicHelp(const Topic: THelpTopic; const Theme: TTheme): IRenderable;
 
 { Formats the usage synopsis line for `Command` (for example
   `'nik sdk install <version> [--flags]'`). }
@@ -149,6 +152,16 @@ begin
   Result.SetColumnStyle(0, ThemeStyle(Theme, trPrimary));
 end;
 
+function HasVisibleTopics(const Command: TCommand): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to Command.TopicCount - 1 do
+    if not Command.Topics[I].Hidden then
+      Exit(True);
+end;
+
 procedure AddCommandSections(const Stack: IStack; const Command: TCommand; const Theme: TTheme);
 var
   Titles: array of string;
@@ -174,6 +187,10 @@ begin
         Titles[High(Titles)] := Command.Children[I].Group;
       end;
     end;
+  for I := 0 to Command.TopicCount - 1 do
+    if not Command.Topics[I].Hidden then
+      if TextWidth(Command.Topics[I].Name) > NameWidth then
+        NameWidth := TextWidth(Command.Topics[I].Name);
 
   // Names only, padded to one width, so the summaries line up across all groups.
   for J := 0 to High(Titles) do
@@ -187,6 +204,15 @@ begin
     if Title = '' then
       Title := 'Commands';
     AddSection(Stack, Title, Table, Theme);
+  end;
+
+  if HasVisibleTopics(Command) then
+  begin
+    Table := TwoColumns(Theme);
+    for I := 0 to Command.TopicCount - 1 do
+      if not Command.Topics[I].Hidden then
+        Table.AddRow([AlignLeft(Command.Topics[I].Name, NameWidth), Command.Topics[I].Summary]);
+    AddSection(Stack, 'Help topics', Table, Theme);
   end;
 end;
 
@@ -266,8 +292,22 @@ begin
     Stack.Add(NewStyledText(
       'Use "' + Command.Path + ' <command> --help" for more information about a command.',
       ThemeStyle(Theme, trMuted)));
+  if HasVisibleTopics(Command) then
+    Stack.Add(NewStyledText(
+      'Use "' + Command.Root.Name + ' help <topic>" for more information about a topic.',
+      ThemeStyle(Theme, trMuted)));
 
   Result := Stack;
+end;
+
+function NewTopicHelp(const Topic: THelpTopic; const Theme: TTheme): IRenderable;
+var
+  Body: string;
+begin
+  Body := Topic.Description;
+  if Body = '' then
+    Body := Topic.Summary;
+  Result := NewMarkdown(Body, Theme);
 end;
 
 end.

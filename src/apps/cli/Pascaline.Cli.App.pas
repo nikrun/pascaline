@@ -110,6 +110,12 @@ type
     property OnUsageError: TUsageErrorHandler read FOnUsageError write FOnUsageError;
   end;
 
+{ Creates a `completion <shell>` command (`bash`, `zsh`, `fish`, or `powershell`)
+  that generates shell completions for `Context.Command.Root`. Can be mounted
+  anywhere in a command tree (for example under an `export` command when
+  `Root.CompletionOptions.DisableDefaultCommand` is `True`). }
+function NewCompletionCommand: TCommand;
+
 implementation
 
 uses
@@ -145,18 +151,40 @@ end;
 
 function HelpHandler(Context: TCommandContext): Integer;
 var
-  Target: TCommand;
+  Target, Child: TCommand;
+  Topic: THelpTopic;
   I: Integer;
 begin
   Target := Context.Command.Root;
   for I := 0 to High(Context.Args) do
   begin
-    Target := Target.FindChild(Context.Args[I]);
-    if Target = nil then
+    Child := Target.FindChild(Context.Args[I]);
+    if Child <> nil then
     begin
-      Context.EmitError('unknown help topic "' + Context.Args[I] + '"');
-      Exit(ExitUsage);
+      Target := Child;
+      Continue;
     end;
+    if I = 0 then
+    begin
+      Topic := Target.FindTopic(Context.Args[0]);
+      if Topic <> nil then
+      begin
+        if Assigned(Topic.Handler) then
+          Exit(Topic.Handler(Context));
+        if Length(Context.Args) > 1 then
+        begin
+          Context.EmitError('unknown help topic "' + Context.Args[1] + '"');
+          Exit(ExitUsage);
+        end;
+        if Context.FlagBool('json') then
+          Context.WriteLine(ExportTopicJson(Topic))
+        else
+          Context.WriteLine(RenderToString(NewTopicHelp(Topic, Context.Theme), Context.Options));
+        Exit(ExitOk);
+      end;
+    end;
+    Context.EmitError('unknown help topic "' + Context.Args[I] + '"');
+    Exit(ExitUsage);
   end;
   if Context.FlagBool('json') then
     Context.WriteLine(ExportCommandJson(Target))
@@ -178,6 +206,15 @@ begin
   Result := ExitOk;
 end;
 
+function NewCompletionCommand: TCommand;
+begin
+  Result := TCommand.Create('completion', 'Generate shell completion scripts');
+  Result.Description :=
+    'Generates a completion script for your shell (`bash`, `zsh`, `fish` or `powershell`).';
+  Result.AddArgument('shell', 'bash, zsh, fish or powershell', True, False);
+  Result.Handler := @CompletionHandler;
+end;
+
 { TCliApp }
 
 constructor TCliApp.Create(Root: TCommand; const Theme: TTheme);
@@ -196,15 +233,14 @@ begin
     HelpCommand.Handler := @HelpHandler;
   end;
 
-  if FRoot.FindChild('completion') = nil then
+  if (not FRoot.CompletionOptions.DisableDefaultCommand) and
+     (FRoot.FindChild('completion') = nil) then
   begin
-    CompletionCommand := FRoot.AddCommand(TCommand.Create('completion',
-      'Generate shell completion scripts'));
+    CompletionCommand := FRoot.AddCommand(NewCompletionCommand);
     CompletionCommand.Description :=
       'Generates a completion script for your shell. Load it from your shell profile, ' +
       'for example `source <(' + FRoot.Name + ' completion bash)`.';
-    CompletionCommand.AddArgument('shell', 'bash, zsh, fish or powershell', True, False);
-    CompletionCommand.Handler := @CompletionHandler;
+    CompletionCommand.Hidden := FRoot.CompletionOptions.HiddenDefaultCommand;
   end;
 end;
 
@@ -284,9 +320,7 @@ var
   I: Integer;
   Caps: TTermCapabilities;
   Options: TRenderOptions;
-  s: string;
 begin
-	s := 'Test';
   EnableUtf8Output;
   Caps := DetectCapabilities(tsStdOut);
   Options := RenderOptionsFor(Caps);
@@ -297,16 +331,6 @@ begin
     Args[I - 1] := ParamStr(I);
 
   Result := Execute(Args, Options, TConsoleSink.Create);
-end;
-
-procedure Demo;
-var
-  Text, Read, Result: string;   // Keywords als Bezeichner
-begin
-  Text := 'Zeile 1'#13#10'Zeile 2';
-  Text := 'Don''t';
-  Read := 'x';
-  Result := Text;
 end;
 
 end.

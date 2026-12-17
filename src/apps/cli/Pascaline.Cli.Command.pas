@@ -34,6 +34,12 @@ type
     stExperimental // Experimental command (shown with `(EXPERIMENTAL)`)
   );
 
+  { Controls automatic registration of the built-in root `completion` subcommand by `TCliApp`. }
+  TCompletionOptions = record
+    DisableDefaultCommand: Boolean; // When True, TCliApp omits the built-in root `completion` subcommand
+    HiddenDefaultCommand: Boolean;  // When True, TCliApp registers the built-in root `completion` subcommand with `Hidden = True`
+  end;
+
   { Declarative specification of a CLI flag. Construct with `BoolFlag`,
     `StringFlag`, or `IntegerFlag`. }
   TFlagSpec = record
@@ -72,12 +78,44 @@ type
   end;
 
   TCommand = class;
+  THelpTopic = class;
   TParseResult = class;
   TCommandContext = class;
 
   { Command execution callback receiving parsed input and output helpers via
     `Context`. Returns the process exit code (`0` for success). }
   TCommandHandler = function(Context: TCommandContext): Integer;
+
+  { Additional reference topic listed under `HELP TOPICS` and displayed by `<root> help <topic>`. }
+  THelpTopic = class
+  private
+    FName: string;
+    FSummary: string;
+    FDescription: string;
+    FAliases: TTextLines;
+    FHidden: Boolean;
+    FHandler: TCommandHandler;
+  public
+    { Creates a help topic named `Name` with one-line `Summary` and optional Markdown `Description`. }
+    constructor Create(const Name, Summary: string; const Description: string = '');
+    { Sets alternative names accepted by `help <topic>` in place of `Name`. }
+    procedure SetAliases(const Values: array of string);
+    { Returns `True` when `Candidate` matches `Name` or any entry in `Aliases`. }
+    function HasName(const Candidate: string): Boolean;
+
+    { Primary topic name used in `help <topic>`. }
+    property Name: string read FName;
+    { Short one-line summary shown in the `HELP TOPICS` table. }
+    property Summary: string read FSummary write FSummary;
+    { Markdown body rendered by `help <topic>` when `Handler` is `nil`. }
+    property Description: string read FDescription write FDescription;
+    { Alternative names accepted for this topic. }
+    property Aliases: TTextLines read FAliases;
+    { When `True`, hides this topic from help pages, JSON exports, and completions. }
+    property Hidden: Boolean read FHidden write FHidden;
+    { Optional custom handler invoked for `help <topic> [args...]` (with `Context.Args` starting at the topic name). }
+    property Handler: TCommandHandler read FHandler write FHandler;
+  end;
 
   { Classification of a command-line parsing failure in `TParseResult.Error`. }
   TParseError = (
@@ -116,20 +154,28 @@ type
     FHandler: TCommandHandler;
     FParent: TCommand;
     FChildren: TObjectList;
+    FTopics: TObjectList;
     FFlags: TFlagSpecs;
     FArgs: TArgSpecs;
+    FCompletionOptions: TCompletionOptions;
     function GetChild(Index: Integer): TCommand;
     function GetChildCount: Integer;
+    function GetTopic(Index: Integer): THelpTopic;
+    function GetTopicCount: Integer;
   public
     { Creates a command named `Name` with one-line `Summary` (default stability: `stStable`). }
     constructor Create(const Name, Summary: string);
-    { Frees the command and all child subcommands added via `AddCommand`. }
+    { Frees the command, all child subcommands, and all help topics. }
     destructor Destroy; override;
 
     { Adds `Child` as a subcommand and returns `Child`.
 
       **Ownership:** `Self` takes ownership of `Child`. }
     function AddCommand(Child: TCommand): TCommand;
+    { Adds `Topic` as an additional help topic and returns `Topic`.
+
+      **Ownership:** `Self` takes ownership of `Topic`. }
+    function AddTopic(Topic: THelpTopic): THelpTopic;
     { Registers `Flag` on this command. }
     procedure AddFlag(const Flag: TFlagSpec);
     { Appends a positional argument specification (`Name`, `Description`,
@@ -141,6 +187,9 @@ type
     { Finds a direct subcommand matching `Name` by primary `Name` or `Aliases`,
       or `nil` when none matches. }
     function FindChild(const Name: string): TCommand;
+    { Finds a help topic matching `Name` by primary `Name` or `Aliases`,
+      or `nil` when none matches. }
+    function FindTopic(const Name: string): THelpTopic;
     { Returns `True` when `Candidate` matches `Name` or any entry in `Aliases`. }
     function HasName(const Candidate: string): Boolean;
     { Searches this command's own flags and persistent ancestor flags for long
@@ -192,6 +241,12 @@ type
     property ChildCount: Integer read GetChildCount;
     { 0-based indexed access to direct subcommands. }
     property Children[Index: Integer]: TCommand read GetChild;
+    { Number of registered help topics. }
+    property TopicCount: Integer read GetTopicCount;
+    { 0-based indexed access to registered help topics. }
+    property Topics[Index: Integer]: THelpTopic read GetTopic;
+    { Options controlling the built-in `completion` command when this command is the root of a `TCliApp`. }
+    property CompletionOptions: TCompletionOptions read FCompletionOptions write FCompletionOptions;
   end;
 
   { Result produced by `ParseCommandLine`, holding the matched command, flag
@@ -340,6 +395,35 @@ begin
   Result := MakeFlag(Name, Short, fkInteger, ValueName, Description);
 end;
 
+{ THelpTopic }
+
+constructor THelpTopic.Create(const Name, Summary: string; const Description: string);
+begin
+  inherited Create;
+  FName := Name;
+  FSummary := Summary;
+  FDescription := Description;
+end;
+
+procedure THelpTopic.SetAliases(const Values: array of string);
+var
+  I: Integer;
+begin
+  SetLength(FAliases, Length(Values));
+  for I := 0 to High(Values) do
+    FAliases[I] := Values[I];
+end;
+
+function THelpTopic.HasName(const Candidate: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := FName = Candidate;
+  for I := 0 to High(FAliases) do
+    if FAliases[I] = Candidate then
+      Result := True;
+end;
+
 { TCommand }
 
 constructor TCommand.Create(const Name, Summary: string);
@@ -349,10 +433,12 @@ begin
   FSummary := Summary;
   FStability := stStable;
   FChildren := TObjectList.Create(True);
+  FTopics := TObjectList.Create(True);
 end;
 
 destructor TCommand.Destroy;
 begin
+  FTopics.Free;
   FChildren.Free;
   inherited Destroy;
 end;
@@ -367,11 +453,27 @@ begin
   Result := FChildren.Count;
 end;
 
+function TCommand.GetTopic(Index: Integer): THelpTopic;
+begin
+  Result := THelpTopic(FTopics[Index]);
+end;
+
+function TCommand.GetTopicCount: Integer;
+begin
+  Result := FTopics.Count;
+end;
+
 function TCommand.AddCommand(Child: TCommand): TCommand;
 begin
   Child.FParent := Self;
   FChildren.Add(Child);
   Result := Child;
+end;
+
+function TCommand.AddTopic(Topic: THelpTopic): THelpTopic;
+begin
+  FTopics.Add(Topic);
+  Result := Topic;
 end;
 
 procedure TCommand.AddFlag(const Flag: TFlagSpec);
@@ -415,6 +517,16 @@ begin
   for I := 0 to FChildren.Count - 1 do
     if GetChild(I).HasName(Name) then
       Exit(GetChild(I));
+  Result := nil;
+end;
+
+function TCommand.FindTopic(const Name: string): THelpTopic;
+var
+  I: Integer;
+begin
+  for I := 0 to FTopics.Count - 1 do
+    if GetTopic(I).HasName(Name) then
+      Exit(GetTopic(I));
   Result := nil;
 end;
 
